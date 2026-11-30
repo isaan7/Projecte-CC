@@ -38,6 +38,8 @@
     * **Temperatura y Humedad:** 🔴 Máxima | 🔵 Mínima | 🟡 Última lectura.
     * **Radar:** 🔴 Distancia más cercana (mínima) | 🟡 Última distancia medida.
 
+> 📂 **Carpeta `pruebas`:** En la carpeta `pruebas` están los códigos de V4 con la función de **Caja Negra** implementada.
+
 ### 💡 Otras ideas propuestas para V4 
 * **Caja Negra en el Satélite (Buffer Offline):**
   * Si se pierde el enlace LoRa o deja de recibirse el *heartbeat* durante varios segundos, el satélite almacena las lecturas críticas (o máximos/mínimos) en un array circular/EEPROM y las descarga en ráfaga al recuperar la conexión.
