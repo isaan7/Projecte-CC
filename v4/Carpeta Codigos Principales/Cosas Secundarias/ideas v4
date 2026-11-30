@@ -13,12 +13,12 @@ Ideas
     manual
 
 Implementadas:
- -Etiquetas a la ultima/minima/maxima en las grafics (T/H/radar)
- -Control Manual Directo (Teclado / Slider) del servo
+  -Etiquetas a la ultima/minima/maxima en las grafics (T/H/radar)
+  -Control Manual Directo (Teclado / Slider) del servo
         Modo de posicionamiento por click o por flechas del teclado para posicionamiento del Radar
- - Modo Seguimiento de Objetivo (Target Lock) en el Radar: 
- Además del barrido continuo (2:AUTO) y el ángulo fijo (2:grados), añadir un modo en el que, cuando el sensor ultrasónico detecta un objeto por debajo de cierta distancia 
- (ej. < 40 cm), el servo detiene el barrido y lo "persigue" oscilando en un pequeño arco alrededor del objeto para mantenerlo centrado.
+  -Modo Seguimiento de Objetivo (Target Lock) en el Radar: 
+     Además del barrido continuo (2:AUTO) y el ángulo fijo (2:grados), añadir un modo en el que, cuando el sensor ultrasónico detecta un objeto por debajo de cierta distancia 
+     (ej. < 40 cm), el servo detiene el barrido y lo "persigue" oscilando en un pequeño arco alrededor del objeto para mantenerlo centrado.
 
 Descartes:
  .
