@@ -1,0 +1,6 @@
+& "C:\Program Files\Git\cmd\git.exe" status
+
+& "C:\Program Files\Git\cmd\git.exe" add -A
+& "C:\Program Files\Git\cmd\git.exe" commit -m "Describe brevemente los cambios"
+
+& "C:\Program Files\Git\cmd\git.exe" push
