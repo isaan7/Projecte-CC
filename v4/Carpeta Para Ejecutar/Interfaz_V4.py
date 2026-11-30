@@ -25,8 +25,9 @@ COLOR_PAUSA = "#D97706"     # Amarillo: parado por elección del controlador
 COLOR_FALLO = "#DC2626"     # Rojo: alarma o fallo
 COLOR_NEUTRO = "#334155"    # Gris pizarra: en espera antes de iniciar
 
-# Fichero persistente de registro de eventos (Versión 3)
-FICHERO_EVENTOS = "eventos_satelite.txt"
+# Fichero persistente de registro de eventos (Versión 3) + corrección de ubicacion de fichero
+CARPETA_SCRIPT = os.path.dirname(os.path.abspath(__file__))
+FICHERO_EVENTOS = os.path.join(CARPETA_SCRIPT, "eventos_satelite.txt")
 
 # Variables para almacenar datos y tiempo real (en segundos desde Inicio)
 temperaturas = []
