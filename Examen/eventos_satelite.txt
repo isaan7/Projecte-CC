@@ -1,0 +1,3 @@
+2026-11-26 01:28:58 | Alarma | Error: El puerto serie no está abierto (COM5)
+2026-11-30 01:27:03 | Alarma | Error: El puerto serie no está abierto (COM5)
+2026-11-30 01:27:06 | Comando | Cierre de la aplicación por el usuario

@@ -1,0 +1,24 @@
+Ideas
+ - Caja Negra en el Satélite (Buffer Offline): 
+     Si se pierde el enlace LoRa o el latido (heartbeat) deja de llegar durante varios segundos, el satélite sigue guardando las lecturas críticas (o los máximos/mínimos)
+     en su memoria interna (o EEPROM/array circular) y las descarga en ráfaga cuando se recupera la conexión.
+
+    - Replay / Reproducción de Misiones Pasadas:
+     Poder cargar un archivo de telemetría guardado previamente y reproducirlo en las tres gráficas (T/H, Radar y Órbita) a velocidad x1, x2 o x5, 
+     como si estuvieras viendo la grabación de un vuelo real. (Cada paso sobre la estacion de tierra, o cada 3 dias enviar el replay de esos dias y borrar esos datos del satelite
+     para dejar espacio a los proximos replays)
+
+    - Sistema de refrigeracion:
+     Añadir un motor con ventilador que se encienda si detecta que un sobrecalentamiento, asi como su correspondiente alarma si falla y la opcion de encendido
+    manual
+
+Implementadas:
+ -Etiquetas a la ultima/minima/maxima en las grafics (T/H/radar)
+ -Control Manual Directo (Teclado / Slider) del servo
+        Modo de posicionamiento por click o por flechas del teclado para posicionamiento del Radar
+ - Modo Seguimiento de Objetivo (Target Lock) en el Radar: 
+ Además del barrido continuo (2:AUTO) y el ángulo fijo (2:grados), añadir un modo en el que, cuando el sensor ultrasónico detecta un objeto por debajo de cierta distancia 
+ (ej. < 40 cm), el servo detiene el barrido y lo "persigue" oscilando en un pequeño arco alrededor del objeto para mantenerlo centrado.
+
+Descartes:
+ .
