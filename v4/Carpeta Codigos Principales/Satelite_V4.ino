@@ -18,8 +18,10 @@ Servo radarServo;
 // Pin del LED verde de confirmación de envío de datos al Arduino Tierra
 const int ledVerdeSatelite = 5;
 
-// Tiempos Temperatura y Humedad
+// Tiempos Temperatura y Humedad (7 s en modo offline / ahorro de energía)
+unsigned long intervaloEnvioNormal = 3000;
 unsigned long intervaloEnvio = 3000;
+const unsigned long INTERVALO_OFFLINE_TH = 7000;
 unsigned long ultimoEnvio = 0;
 bool enviandoTH = true;
 
@@ -37,9 +39,9 @@ int anguloServo = 90;
 int pasoServo = 15;
 
 // Parámetros de Seguimiento de Objetivo (Target Lock)
-const float DISTANCIA_LOCK = 40.0; // Umbral de detección (< 40 cm)
-const int ARCO_TRACK = 10;         // Oscilación +-10° alrededor del objetivo
-const int PASO_TRACK = 5;          // Paso fino durante el seguimiento
+const float DISTANCIA_LOCK = 40.0;
+const int ARCO_TRACK = 10;
+const int PASO_TRACK = 5;
 bool objetivoEnganchado = false;
 int centroObjetivo = 90;
 int pasoTrackActual = PASO_TRACK;
@@ -67,10 +69,21 @@ unsigned long intervaloParpadeoLed = 100;
 unsigned long tiempoEncendidoLed = 0;
 bool ledEncendido = false;
 
-// Control de conexión con Tierra
+// Control de conexión con Tierra y Caja Negra
 unsigned long ultimoOkRecibido = 0;
 const unsigned long tiempoMaximoSinOk = 5000;
 bool conectadoConTierra = false;
+bool modoCajaNegra = false;
+
+// Estructuras de la Caja Negra (Buffer Offline en RAM)
+bool bbTieneDatos = false;
+float bbTempMax = -999.0, bbTempMin = 999.0, bbTempUlt = 0.0;
+float bbHumMax = -999.0, bbHumMin = 999.0, bbHumUlt = 0.0;
+float bbUltimas10Temp[10];
+int bbIndice10 = 0;
+int bbTotal10 = 0;
+// Último escaneo completo del radar de 0 a 180 (13 posiciones cada 15°)
+float bbRadarBarrido[13];
 
 // Variable para controlar si el satélite está activo
 bool enviando = false;
@@ -81,16 +94,17 @@ int indiceTemp = 0;
 int totalTemps = 0;
 bool MediaEnSatelite = false;
 
-// Configuración de alarma por 3 medias consecutivas
+// Configuración de alarma por 3 medias consecutivas y estados de alarma
 float tempMaximaLimite = 30.0;
 int contadorMediasAltas = 0;
+bool alarma1Activa = false;
+bool alarma2Activa = false;
+bool alarma3Activa = false;
 
-// Bandera para simular corrupción de mensaje (prueba de checksum V3)
+// Bandera para simular corrupción de mensaje
 bool simularErrorChecksum = false;
 
 // --- CORRECCIÓN ANTI-ESPASMOS SIN COMPONENTES EXTERNOS ---
-// Detiene brevemente SoftwareSerial durante el pulso PWM para evitar colisión
-// de interrupciones y ejecuta detach() al terminar para evitar vibraciones en reposo.
 void moverServoSinEspasmos(int gradosObjetivo, int tiempoMovimientoMs) {
    gradosObjetivo = constrain(gradosObjetivo, 0, 180);
    mySerial.end();
@@ -131,6 +145,76 @@ String verificarYExtraer(String trama) {
       return payload;
    }
    return "";
+}
+
+void reiniciarCajaNegra() {
+   bbTieneDatos = false;
+   bbTempMax = -999.0;
+   bbTempMin = 999.0;
+   bbTempUlt = 0.0;
+   bbHumMax = -999.0;
+   bbHumMin = 999.0;
+   bbHumUlt = 0.0;
+   bbIndice10 = 0;
+   bbTotal10 = 0;
+   for (int i = 0; i < 13; i++) {
+      bbRadarBarrido[i] = -1.0;
+   }
+}
+
+void registrarTHCajaNegra(float t, float h) {
+   bbTieneDatos = true;
+   if (t > bbTempMax) bbTempMax = t;
+   if (t < bbTempMin) bbTempMin = t;
+   bbTempUlt = t;
+
+   if (h > bbHumMax) bbHumMax = h;
+   if (h < bbHumMin) bbHumMin = h;
+   bbHumUlt = h;
+
+   bbUltimas10Temp[bbIndice10] = t;
+   bbIndice10 = (bbIndice10 + 1) % 10;
+   if (bbTotal10 < 10) bbTotal10++;
+}
+
+void registrarRadarCajaNegra(int angulo, float dist) {
+   bbTieneDatos = true;
+   int idx = constrain(angulo / 15, 0, 12);
+   bbRadarBarrido[idx] = dist;
+}
+
+void descargarCajaNegra() {
+   if (!bbTieneDatos) return;
+
+   // 1. Resumen máx, mín y último de T y H
+   String resumenTH = "BB_TH:" + String(bbTempMax, 1) + ":" + String(bbTempMin, 1) + ":" + String(bbTempUlt, 1) + ":" +
+                      String(bbHumMax, 1) + ":" + String(bbHumMin, 1) + ":" + String(bbHumUlt, 1);
+   enviarConChecksum(resumenTH);
+   delay(40);
+
+   // 2. Últimas 10 temperaturas en orden cronológico para actualizar la gráfica
+   if (bbTotal10 > 0) {
+      String lista10 = "BB_T10:";
+      int inicio = (bbTotal10 < 10) ? 0 : bbIndice10;
+      for (int i = 0; i < bbTotal10; i++) {
+         int pos = (inicio + i) % 10;
+         lista10 += String(bbUltimas10Temp[pos], 1);
+         if (i < bbTotal10 - 1) lista10 += ",";
+      }
+      enviarConChecksum(lista10);
+      delay(40);
+   }
+
+   // 3. Último escaneo completo del radar de 0 a 180 grados
+   String barridoStr = "BB_RAD:";
+   for (int i = 0; i < 13; i++) {
+      barridoStr += String(i * 15) + "=" + String(bbRadarBarrido[i], 1);
+      if (i < 12) barridoStr += ",";
+   }
+   enviarConChecksum(barridoStr);
+   delay(40);
+
+   reiniciarCajaNegra();
 }
 
 float actualizarYCalcularMedia(float nuevaTemp) {
@@ -180,6 +264,7 @@ void setup() {
    
    moverServoSinEspasmos(anguloServo, 250);
    dht.begin();
+   reiniciarCajaNegra();
 
    r_orbita = R_EARTH + ALTITUDE;
    real_orbital_period = 2.0 * PI * sqrt(pow(r_orbita, 3) / (G * M));
@@ -205,26 +290,37 @@ void loop() {
          return;
       }
 
-      Serial.print("Recibido válido de Tierra -> ");
-      Serial.println(data);
+      // Al recibir cualquier trama válida de Tierra se confirma enlace activo
+      ultimoOkRecibido = millis();
+      if (!conectadoConTierra) {
+         conectadoConTierra = true;
+         if (modoCajaNegra) {
+            modoCajaNegra = false;
+            intervaloEnvio = intervaloEnvioNormal;
+            descargarCajaNegra();
+         }
+      }
 
-      // CÓDIGO 10: Cálculo de media (10:1 en Satélite | 10:0 en Tierra)
       if (data.startsWith("10:")) {
          MediaEnSatelite = (data.substring(3).toInt() == 1);
          contadorMediasAltas = 0;
       }
-      // BOTONES INICIO / PARAR GENERAL / REANUDAR
       else if (data == "Inicio") {
          enviando = true;
          enviandoTH = true;
          enviandoDistancia = true;
          enviandoOrbita = true;
          conectadoConTierra = true;
-         ultimoOkRecibido = millis();
+         modoCajaNegra = false;
+         intervaloEnvio = intervaloEnvioNormal;
+         reiniciarCajaNegra();
          tiempoInicioOrbita = millis();
          indiceTemp = 0;
          totalTemps = 0;
          contadorMediasAltas = 0;
+         alarma1Activa = false;
+         alarma2Activa = false;
+         alarma3Activa = false;
          objetivoEnganchado = false;
          lecturasPerdidas = 0;
       }
@@ -232,20 +328,19 @@ void loop() {
          enviando = true;
          enviandoTH = true;
          enviandoDistancia = true;
-         conectadoConTierra = true;
-         ultimoOkRecibido = millis();
+         enviandoOrbita = true;
       }
       else if (data == "3:2" || data == "Parar") {
          enviando = false;
-         conectadoConTierra = false;
          digitalWrite(ledVerdeSatelite, LOW);
       }
-      // CÓDIGO 1: Cambiar periodo de envío de T y H
       else if (data.startsWith("1:")) {
          unsigned long ms = data.substring(2).toInt();
-         if (ms > 0) intervaloEnvio = ms;
+         if (ms > 0) {
+            intervaloEnvioNormal = ms;
+            if (!modoCajaNegra) intervaloEnvio = ms;
+         }
       }
-      // CÓDIGO 2: Orientación del servo (AUTO, TRACK o ángulo fijo con prioridad)
       else if (data.startsWith("2:")) {
          String valorStr = data.substring(2);
          valorStr.trim();
@@ -259,7 +354,6 @@ void loop() {
             lecturasPerdidas = 0;
             enviarConChecksum("Lock:0");
          } else {
-            // Prioridad directa: fijar ángulo por clic o comando anula AUTO y TRACK
             int orientacion = valorStr.toInt();
             if (orientacion >= 0 && orientacion <= 180) {
                modoRadar = MODO_FIJADO;
@@ -272,96 +366,116 @@ void loop() {
             }
          }
       }
-      // CÓDIGO 4: Parar/Reanudar envío de distancia (Radar)
       else if (data.startsWith("4:")) {
          enviandoDistancia = (data.substring(2).toInt() == 1);
       }
-      // CÓDIGO 5: Cambiar periodo de envío de distancia
       else if (data.startsWith("5:")) {
          unsigned long ms = data.substring(2).toInt();
          if (ms > 0) intervaloDistancia = ms;
       }
-      // CÓDIGO 6: Parar/Reanudar envío de posición orbital (V3)
       else if (data.startsWith("6:")) {
          enviandoOrbita = (data.substring(2).toInt() == 1);
       }
-      // CÓDIGO 7: Cambiar periodo de envío de posición orbital (V3)
       else if (data.startsWith("7:")) {
          unsigned long ms = data.substring(2).toInt();
          if (ms > 0) intervaloOrbita = ms;
       }
-      // CÓDIGO 8: Parar/Reanudar envío de Temperatura y Humedad (8:0 / 8:1)
       else if (data.startsWith("8:")) {
          enviandoTH = (data.substring(2).toInt() == 1);
       }
-      // Simular corrupción de checksum en el próximo envío
       else if (data == "Corromper") {
          simularErrorChecksum = true;
       }
-      // Límite máximo de temperatura para alarma de medias
       else if (data.startsWith("MaxTemp:")) {
          tempMaximaLimite = data.substring(8).toFloat();
          contadorMediasAltas = 0;
       }
-      else if (data == "Ok") {
-         ultimoOkRecibido = millis();
-         conectadoConTierra = true;
+   }
+
+   // Detección de pérdida de enlace -> activar Caja Negra y ahorro de energía (7 s)
+   if (conectadoConTierra && (millis() - ultimoOkRecibido > tiempoMaximoSinOk)) {
+      conectadoConTierra = false;
+      if (!modoCajaNegra) {
+         modoCajaNegra = true;
+         intervaloEnvio = INTERVALO_OFFLINE_TH;
       }
    }
 
-   if ((enviando == true) && (millis() - ultimoOkRecibido > tiempoMaximoSinOk)) {
-      conectadoConTierra = false;
-   }
-
-   // 2. Envío periódico de datos de Temperatura y Humedad
-   if ((enviando == true) && (enviandoTH == true) && (millis() - ultimoEnvio >= intervaloEnvio)) {
+   // 2. Muestreo de Temperatura y Humedad (funciona tanto online como en Caja Negra)
+   bool activoTH = (enviando && enviandoTH) || modoCajaNegra;
+   if (activoTH && (millis() - ultimoEnvio >= intervaloEnvio)) {
       ultimoEnvio = millis();
 
       float h = dht.readHumidity();
       float t = dht.readTemperature();
 
       if (isnan(h) || isnan(t)) {
-         enviarConChecksum("Alarma1");
+         alarma1Activa = true;
+         if (!modoCajaNegra) enviarConChecksum("Alarma1");
       } else {
-         enviarConChecksum("Alarma1OFF");
-         enviarConChecksum("1:" + String(t, 1) + ":" + String(h, 1));
+         if (alarma1Activa) {
+            alarma1Activa = false;
+            if (!modoCajaNegra) enviarConChecksum("Alarma1OFF");
+         }
+
+         if (modoCajaNegra) {
+            registrarTHCajaNegra(t, h);
+         } else {
+            enviarConChecksum("1:" + String(t, 1) + ":" + String(h, 1));
+         }
 
          if (MediaEnSatelite) {
             float mediaSatelite = actualizarYCalcularMedia(t);
-            enviarConChecksum("4:" + String(mediaSatelite, 2));
+            if (!modoCajaNegra) {
+               enviarConChecksum("4:" + String(mediaSatelite, 2));
+            }
 
             if (mediaSatelite > tempMaximaLimite) {
                contadorMediasAltas++;
                if (contadorMediasAltas >= 3) {
-                  enviarConChecksum("Alarma3");
+                  alarma3Activa = true;
+                  if (!modoCajaNegra) enviarConChecksum("Alarma3");
                }
             } else {
                contadorMediasAltas = 0;
+               if (alarma3Activa) {
+                  alarma3Activa = false;
+                  if (!modoCajaNegra) enviarConChecksum("Alarma3OFF");
+               }
             }
          }
       }
 
-      if (conectadoConTierra == true) {
+      if (conectadoConTierra) {
          digitalWrite(ledVerdeSatelite, HIGH);
          tiempoEncendidoLed = millis();
          ledEncendido = true;
       }
    }
 
-   // 3. Envío periódico de datos de Distancia y movimiento del Radar
-   if ((enviando == true) && (enviandoDistancia == true) && (millis() - ultimoEnvioDistancia >= intervaloDistancia)) {
+   // 3. Lectura de Distancia y movimiento del Radar (online o barrido de Caja Negra)
+   bool activoRadar = (enviando && enviandoDistancia) || modoCajaNegra;
+   if (activoRadar && (millis() - ultimoEnvioDistancia >= intervaloDistancia)) {
       ultimoEnvioDistancia = millis();
 
       float dist = leerDistancia();
       if (dist < 0) {
-         enviarConChecksum("Alarma2");
+         alarma2Activa = true;
+         if (!modoCajaNegra) enviarConChecksum("Alarma2");
       } else {
-         enviarConChecksum("Alarma2OFF");
-         enviarConChecksum("2:" + String(dist, 1) + ":" + String(anguloServo));
+         if (alarma2Activa) {
+            alarma2Activa = false;
+            if (!modoCajaNegra) enviarConChecksum("Alarma2OFF");
+         }
+
+         if (modoCajaNegra) {
+            registrarRadarCajaNegra(anguloServo, dist);
+         } else {
+            enviarConChecksum("2:" + String(dist, 1) + ":" + String(anguloServo));
+         }
       }
 
-      // Movimiento del servo según modo (en MODO_FIJADO permanece inmóvil)
-      if (modoRadar == MODO_AUTO) {
+      if (modoCajaNegra || modoRadar == MODO_AUTO) {
          anguloServo += pasoServo;
          if (anguloServo >= 180) {
             anguloServo = 180;
@@ -433,8 +547,8 @@ void loop() {
       }
    }
 
-   // 4. Envío periódico de posición orbital (Versión 3)
-   if ((enviando == true) && (enviandoOrbita == true) && (millis() - ultimoEnvioOrbita >= intervaloOrbita)) {
+   // 4. Envío periódico de posición orbital
+   if ((enviando == true) && (enviandoOrbita == true) && !modoCajaNegra && (millis() - ultimoEnvioOrbita >= intervaloOrbita)) {
       ultimoEnvioOrbita = millis();
       enviarPosicionOrbital(ultimoEnvioOrbita);
    }

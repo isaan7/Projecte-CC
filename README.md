@@ -26,8 +26,13 @@
 ## 🚀 Versión 4 (V4)
 
 ### ✅ Funcionalidades ya implementadas en V4
-* **Corrección de espasmos del servomotor (por software):**
-  * Desacople dinámico (`attach()` / `detach()`) y pausa breve de `SoftwareSerial` durante el pulso PWM para evitar colisiones de interrupciones y temblores en reposo sin añadir condensadores ni componentes externos.
+* **Caja Negra en el Satélite (Buffer Offline operativo):**
+  * Si se pierde el enlace con la estación terrena (ausencia de confirmaciones `Ok` durante más de 5 s), el satélite entra automáticamente en modo **Caja Negra** y reduce la frecuencia de muestreo de T/H a **7 s** para ahorrar energía.
+  * Almacena en RAM el resumen de máximos, mínimos y última lectura (`BB_TH`), las últimas 10 temperaturas (`BB_T10`) y el último barrido completo del radar de `0°` a `180°` (`BB_RAD`), descargándolos en ráfaga al restablecer la conexión y guardándolos en `caja_negra.txt`.
+* **Corrección definitiva de espasmos del servomotor (PWM directo por software):**
+  * Sustitución de `Servo.h` por generación directa de pulsos PWM de 20 ms (`600–2350 µs`) deshabilitando interrupciones únicamente durante el pulso activo (`noInterrupts()`), eliminando por completo los temblores en reposo sin añadir componentes externos y sin interrumpir la recepción de `SoftwareSerial`.
+* **Botones alternables Parar / Reanudar por subsistema:**
+  * Los botones individuales de **T/H** (`8:0` / `8:1`), **Radar** (`4:0` / `4:1`) y **Órbita** (`6:0` / `6:1`) cambian dinámicamente de texto y color entre **Parar** (rojo) y **Reanudar** (verde) según el estado de cada subsistema, permitiendo pausar o reactivar cada función de forma independiente o todas a la vez mediante **`Reanudar Todo`**.
 * **Modo Seguimiento de Objetivo (*Target Lock* — `2:TRACK`):**
   * Además del barrido continuo (`2:AUTO`) y el ángulo fijo (`2:grados`), al activar **`Track`** el radar barre hasta detectar un objeto a menos de **40 cm**. En ese momento detiene el barrido completo y oscila en un arco estrecho (`±10°`) alrededor del objeto para mantenerlo centrado (si lo pierde 3 lecturas seguidas, retoma el barrido).
   * *Prioridad de control:* Si el usuario fija un ángulo manualmente (por clic o comando), el modo `TRACK` se desactiva y prevalece la orden directa de posición.
@@ -38,12 +43,9 @@
     * **Temperatura y Humedad:** 🔴 Máxima | 🔵 Mínima | 🟡 Última lectura.
     * **Radar:** 🔴 Distancia más cercana (mínima) | 🟡 Última distancia medida.
 
-> 📂 **Carpeta `pruebas`:** En la carpeta `pruebas` están los códigos de V4 con la función de **Caja Negra** implementada.
-
-### 💡 Otras ideas propuestas para V4 
-* **Caja Negra en el Satélite (Buffer Offline):**
-  * Si se pierde el enlace LoRa o deja de recibirse el *heartbeat* durante varios segundos, el satélite almacena las lecturas críticas (o máximos/mínimos) en un array circular/EEPROM y las descarga en ráfaga al recuperar la conexión.
+### 💡 Otras ideas propuestas para futuras versiones
 * **Replay / Reproducción de Misiones Pasadas:**
   * Cargar un archivo de telemetría guardado previamente y reproducirlo en las tres gráficas (T/H, Radar y Órbita) a velocidades `x1`, `x2` o `x5` como un vuelo real (simulando descarga en cada paso por la estación terrena o cada 3 días y liberando memoria en el satélite).
 * **Sistema de Refrigeración Activa:**
   * Incorporar un motor con ventilador que se active automáticamente al superar un umbral de sobrecalentamiento, incluyendo su alarma de fallo y opción de encendido/apagado manual desde la estación terrena.
+```[cite: 10]

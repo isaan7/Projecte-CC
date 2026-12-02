@@ -3,15 +3,15 @@ from tkinter import *                                               # Widgets b�
 from tkinter import messagebox, ttk                                 # Ventanas emergentes y desplegables
 import serial                                                       # Comunicación por puerto serie con Arduino Tierra
 import time                                                         # Control segundos transcurridos
-from datetime import datetime                                       # Fecha y hora para el registro de eventos (V3)
+from datetime import datetime                                       # Fecha y hora para el registro de eventos
 import math                                                         # Funciones matemáticas
-import os                                                           # Comprobación de ficheros (eventos e imagen Tierra)
+import os                                                           # Comprobación de ficheros (eventos, caja negra, Tierra)
 import matplotlib.pyplot as plt                                       # Para el círculo/imagen de la Tierra en la órbita
 from matplotlib.figure import Figure                                # Contenedor de gráficas de Matplotlib
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg 
 
 # Configuramos el puerto serie:
-device = 'COM5'
+device = 'COM6'
 try:
     mySerial = serial.Serial(device, 9600) # Abre el puerto a 9600 baudios
 except:
@@ -20,22 +20,25 @@ except:
 # Paleta de colores de la interfaz y estados
 COLOR_FONDO = "#143833"
 COLOR_GRAFICA_INTERIOR = "#1E293B"
-COLOR_OK = "#16A34A"        # Verde: funcionando
-COLOR_PAUSA = "#D97706"     # Amarillo: parado por elección del controlador
-COLOR_FALLO = "#DC2626"     # Rojo: alarma o fallo
-COLOR_NEUTRO = "#334155"    # Gris pizarra: en espera antes de iniciar
+COLOR_OK = "#16A34A"         # Verde: funcionando
+COLOR_PAUSA = "#D97706"      # Amarillo: parado por elección del controlador
+COLOR_FALLO = "#DC2626"      # Rojo: alarma o fallo
+COLOR_RECUPERADO = "#0284C7" # Azul: error corregido, listo para reanudar
+COLOR_NEUTRO = "#334155"     # Gris pizarra: en espera antes de iniciar
 
-# Fichero persistente de registro de eventos (Versión 3)
-FICHERO_EVENTOS = "eventos_satelite.txt"
+# Ficheros persistentes dentro de la misma carpeta del script (v4)
+CARPETA_SCRIPT = os.path.dirname(os.path.abspath(__file__))
+FICHERO_EVENTOS = os.path.join(CARPETA_SCRIPT, "eventos_satelite.txt")
+FICHERO_CAJA_NEGRA = os.path.join(CARPETA_SCRIPT, "caja_negra.txt")
 
-# Variables para almacenar datos y tiempo real (en segundos desde Inicio)
+# Variables para almacenar datos y tiempo real (solo últimas 10 tomas en gráfica T/H)
 temperaturas = []
 humedad = []
 medias_temp = []
 eje_x = []
 eje_x_med = []
 
-# Variables para la órbita 2D del satélite (Versión 3)
+# Variables para la órbita 2D del satélite
 R_EARTH = 6371000.0
 orbita_x = []
 orbita_y = []
@@ -53,15 +56,16 @@ radar_pausado = False
 orbita_pausada = False
 sistema_pausado = False
 alarma_activa = False
+tipo_alarma_activa = None  # 'TH', 'RADAR', 'MEDIA', 'COM'
 contador_medias_altas_tierra = 0
 
-# Datos y modo para el radar (V4)
+# Datos y modo para el radar
 angulos_radar = []
 distancias_radar = []
 modo_radar_actual = "AUTO"  # "AUTO", "TRACK", "FIJADO"
 angulo_fijado_usuario = None
 
-# --- FUNCIONES DE CHECKSUM (Versión 3) ---
+# --- FUNCIONES DE CHECKSUM ---
 def calcular_checksum(mensaje):
     """Calcula la suma de bytes del mensaje módulo 256 en hexadecimal de 2 dígitos."""
     suma = sum(mensaje.encode('utf-8')) & 0xFF
@@ -91,16 +95,45 @@ def verificar_y_extraer(trama):
         return payload
     return None
 
-# --- FUNCIONES DE INDICADORES DE ESTADO Y HEARTBEAT ---
+# --- FUNCIONES DE INDICADORES DE ESTADO Y SINCRONIZACIÓN DE BOTONES ---
 def actualizar_indicador(etiqueta, texto, color_bg):
     etiqueta.config(text=texto, bg=color_bg)
+
+def actualizar_apariencia_botones_toggle():
+    """Sincroniza el texto y color de cada botón individual entre Parar y Reanudar."""
+    if th_pausado:
+        BButtonTH.config(text="Reanudar T/H", bg="#15803D")
+    else:
+        BButtonTH.config(text="Parar T/H", bg="#BC0C0C")
+
+    if radar_pausado:
+        BButtonRadar.config(text="Reanudar Radar", bg="#15803D")
+    else:
+        BButtonRadar.config(text="Parar Radar", bg="#DC2626")
+
+    if orbita_pausada:
+        BButtonOrbita.config(text="Reanudar Órb.", bg="#15803D")
+    else:
+        BButtonOrbita.config(text="Parar Órb.", bg="#B91C1C")
 
 def parpadear_heartbeat():
     """Enciende el indicador de latido en verde brillante durante 220 ms al recibir heartbeat."""
     lbl_heartbeat.config(text="♥ LATIDO", bg="#22C55E", fg="#052E16")
     window.after(220, lambda: lbl_heartbeat.config(text="♡ LATIDO", bg="#1E293B", fg="#94A3B8"))
 
-# --- FUNCIONES DE ETIQUETAS TRANSLÚCIDAS EN PUNTOS (Versión 4) ---
+# --- LIMITACIÓN A LAS ÚLTIMAS 10 TOMAS EN LA GRÁFICA T/H ---
+def recortar_ultimas_10_th():
+    """Mantiene en memoria gráfica únicamente las últimas 10 muestras válidas de T, H y Media."""
+    while len(eje_x) > 10:
+        eje_x.pop(0)
+        temperaturas.pop(0)
+        if humedad:
+            humedad.pop(0)
+    while len(eje_x_med) > 10:
+        eje_x_med.pop(0)
+        medias_temp.pop(0)
+
+# --- FUNCIONES DE ETIQUETAS TRANSLÚCIDAS EN PUNTOS ---
 def actualizar_etiquetas_th():
     """Coloca etiquetas pequeñas y translúcidas justo en máx (rojo), mín (azul) y último (amarillo)."""
     validos_t = [(x, y) for x, y in zip(eje_x, temperaturas) if y is not None]
@@ -169,9 +202,9 @@ def actualizar_etiquetas_radar():
         lbl_rad_min.set_visible(False)
         lbl_rad_ult.set_visible(False)
 
-# --- FUNCIONES DE REGISTRO DE EVENTOS (Versión 3) ---
+# --- FUNCIONES DE REGISTRO DE EVENTOS Y CAJA NEGRA ---
 def registrar_evento(tipo_evento, descripcion):
-    """Guarda un evento (Comando, Alarma u Observación) con fecha y hora en el fichero."""
+    """Guarda un evento (Comando, Alarma u Observación) con fecha y hora en eventos_satelite.txt."""
     fecha_hora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     linea_log = f"{fecha_hora} | {tipo_evento} | {descripcion}\n"
     try:
@@ -180,8 +213,17 @@ def registrar_evento(tipo_evento, descripcion):
     except Exception as e:
         print(f"Error al guardar evento: {e}")
 
+def guardar_caja_negra(seccion, contenido):
+    """Guarda los datos descargados de la Caja Negra del satélite en caja_negra.txt."""
+    fecha_hora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    linea_bb = f"[{fecha_hora}] {seccion}: {contenido}\n"
+    try:
+        with open(FICHERO_CAJA_NEGRA, "a", encoding="utf-8") as f:
+            f.write(linea_bb)
+    except Exception as e:
+        print(f"Error al guardar caja negra: {e}")
+
 def guardar_observacion():
-    """Guarda una observación escrita por el usuario desde la interfaz."""
     texto = entrada_observacion.get().strip()
     if texto:
         registrar_evento("Observación", texto)
@@ -189,22 +231,26 @@ def guardar_observacion():
         tituloLabel.config(text="Observación registrada en historial", fg="white")
 
 def abrir_ventana_eventos():
-    """Abre una ventana para consultar y filtrar los eventos por fecha/hora y tipo."""
     ventana_log = Toplevel(window)
-    ventana_log.title("Registro de Eventos del Sistema - Versión 4")
-    ventana_log.geometry("750x450")
+    ventana_log.title("Registro de Eventos y Caja Negra - Versión 4")
+    ventana_log.geometry("780x470")
     ventana_log.configure(bg=COLOR_FONDO)
 
     frame_filtros = Frame(ventana_log, bg=COLOR_FONDO)
     frame_filtros.pack(fill=X, padx=10, pady=10)
 
-    Label(frame_filtros, text="Tipo de Evento:", font=("Arial", 9, "bold"), bg=COLOR_FONDO, fg="white").pack(side=LEFT, padx=5)
-    combo_tipo = ttk.Combobox(frame_filtros, values=["Todos", "Comando", "Alarma", "Observación"], state="readonly", width=15)
+    Label(frame_filtros, text="Archivo:", font=("Arial", 9, "bold"), bg=COLOR_FONDO, fg="white").pack(side=LEFT, padx=5)
+    combo_archivo = ttk.Combobox(frame_filtros, values=["Eventos (eventos_satelite.txt)", "Caja Negra (caja_negra.txt)"], state="readonly", width=27)
+    combo_archivo.set("Eventos (eventos_satelite.txt)")
+    combo_archivo.pack(side=LEFT, padx=5)
+
+    Label(frame_filtros, text="Tipo:", font=("Arial", 9, "bold"), bg=COLOR_FONDO, fg="white").pack(side=LEFT, padx=5)
+    combo_tipo = ttk.Combobox(frame_filtros, values=["Todos", "Comando", "Alarma", "Observación"], state="readonly", width=13)
     combo_tipo.set("Todos")
     combo_tipo.pack(side=LEFT, padx=5)
 
-    Label(frame_filtros, text="Filtrar Fecha/Hora (YYYY-MM-DD):", font=("Arial", 9, "bold"), bg=COLOR_FONDO, fg="white").pack(side=LEFT, padx=5)
-    entrada_fecha = Entry(frame_filtros, width=18)
+    Label(frame_filtros, text="Fecha:", font=("Arial", 9, "bold"), bg=COLOR_FONDO, fg="white").pack(side=LEFT, padx=5)
+    entrada_fecha = Entry(frame_filtros, width=12)
     entrada_fecha.pack(side=LEFT, padx=5)
 
     texto_eventos = Text(ventana_log, wrap=WORD, font=("Courier", 9), bg="#1E293B", fg="white")
@@ -212,27 +258,36 @@ def abrir_ventana_eventos():
 
     def actualizar_lista():
         texto_eventos.delete("1.0", tk.END)
+        archivo_sel = combo_archivo.get()
         tipo_sel = combo_tipo.get()
         fecha_sel = entrada_fecha.get().strip()
 
-        if not os.path.exists(FICHERO_EVENTOS):
-            texto_eventos.insert(tk.END, "Todavía no hay eventos registrados.\n")
-            return
+        if "Caja Negra" in archivo_sel:
+            if not os.path.exists(FICHERO_CAJA_NEGRA):
+                texto_eventos.insert(tk.END, "Todavía no hay descargas de Caja Negra registradas.\n")
+                return
+            with open(FICHERO_CAJA_NEGRA, "r", encoding="utf-8") as f:
+                for linea in f:
+                    if fecha_sel == "" or fecha_sel in linea:
+                        texto_eventos.insert(tk.END, linea)
+        else:
+            if not os.path.exists(FICHERO_EVENTOS):
+                texto_eventos.insert(tk.END, "Todavía no hay eventos registrados.\n")
+                return
+            with open(FICHERO_EVENTOS, "r", encoding="utf-8") as f:
+                for linea in f:
+                    partes = [p.strip() for p in linea.split("|")]
+                    if len(partes) == 3:
+                        fecha_ev, tipo_ev, desc_ev = partes
+                        coincide_tipo = (tipo_sel == "Todos" or tipo_ev == tipo_sel)
+                        coincide_fecha = (fecha_sel == "" or fecha_sel in fecha_ev)
+                        if coincide_tipo and coincide_fecha:
+                            texto_eventos.insert(tk.END, f"[{fecha_ev}] ({tipo_ev.upper()}) -> {desc_ev}\n")
 
-        with open(FICHERO_EVENTOS, "r", encoding="utf-8") as f:
-            for linea in f:
-                partes = [p.strip() for p in linea.split("|")]
-                if len(partes) == 3:
-                    fecha_ev, tipo_ev, desc_ev = partes
-                    coincide_tipo = (tipo_sel == "Todos" or tipo_ev == tipo_sel)
-                    coincide_fecha = (fecha_sel == "" or fecha_sel in fecha_ev)
-                    if coincide_tipo and coincide_fecha:
-                        texto_eventos.insert(tk.END, f"[{fecha_ev}] ({tipo_ev.upper()}) -> {desc_ev}\n")
-
-    Button(frame_filtros, text="Filtrar / Actualizar", bg="#3B82F6", fg="white", font=("Arial", 9, "bold"), command=actualizar_lista).pack(side=LEFT, padx=5)
+    Button(frame_filtros, text="Actualizar", bg="#3B82F6", fg="white", font=("Arial", 9, "bold"), command=actualizar_lista).pack(side=LEFT, padx=5)
     actualizar_lista()
 
-# --- FUNCIONES DE CÁLCULO Y ALARMAS ---
+# --- FUNCIONES DE CÁLCULO, ALARMAS Y RECUPERACIÓN ---
 def calcular_media_tierra(nueva_temp):
     global indice_cola, total_en_cola 
     cola_circular_tierra[indice_cola] = nueva_temp
@@ -242,7 +297,7 @@ def calcular_media_tierra(nueva_temp):
     return sum(cola_circular_tierra[:total_en_cola]) / total_en_cola
 
 def comprobar_alarma_temperatura(valor_media):
-    global contador_medias_altas_tierra, alarma_activa
+    global contador_medias_altas_tierra, alarma_activa, tipo_alarma_activa
     try:
         limite = float(entrada_max_temp.get())
     except:
@@ -252,26 +307,49 @@ def comprobar_alarma_temperatura(valor_media):
         contador_medias_altas_tierra += 1
         if contador_medias_altas_tierra >= 3:
             actualizar_indicador(lbl_estado_media, "Media: ALARMA", COLOR_FALLO)
-            activar_parada_por_alarma(f"ALARMA 3 medias consecutivas > {limite}°C")
+            activar_parada_por_alarma(f"ALARMA 3 medias consecutivas > {limite}°C", "MEDIA")
     else:
         contador_medias_altas_tierra = 0
-        actualizar_indicador(lbl_estado_media, "Media: OK", COLOR_OK)
+        if alarma_activa and tipo_alarma_activa == "MEDIA":
+            notificar_alarma_corregida("MEDIA", "Media de temperatura normalizada")
+        elif not alarma_activa:
+            actualizar_indicador(lbl_estado_media, "Media: OK", COLOR_OK)
 
-def activar_parada_por_alarma(mensaje_alarma):
-    global sistema_pausado, th_pausado, radar_pausado, orbita_pausada, alarma_activa
+def activar_parada_por_alarma(mensaje_alarma, origen="GENERAL"):
+    global sistema_pausado, th_pausado, radar_pausado, orbita_pausada, alarma_activa, tipo_alarma_activa
     if not alarma_activa:
         alarma_activa = True
+        tipo_alarma_activa = origen
         sistema_pausado = True
         th_pausado = True
         radar_pausado = True
         orbita_pausada = True
+        actualizar_apariencia_botones_toggle()
         enviar_con_checksum("3:2")
         registrar_evento("Alarma", mensaje_alarma)
         tituloLabel.config(text=mensaje_alarma, fg="#F87171")
         window.bell()
         messagebox.showwarning("Alarma del Sistema", mensaje_alarma)
 
-# Registrar si no hay conexión con Arduino Tierra al arrancar
+def notificar_alarma_corregida(origen, descripcion_recuperacion):
+    """Desactiva el estado de bloqueo de alarma y avisa al controlador para que pulse Reanudar."""
+    global alarma_activa, tipo_alarma_activa
+    if alarma_activa and (tipo_alarma_activa == origen or tipo_alarma_activa is None):
+        alarma_activa = False
+        tipo_alarma_activa = None
+        registrar_evento("Alarma", f"RECUPERADO: {descripcion_recuperacion}")
+        tituloLabel.config(text=f"✔ {descripcion_recuperacion} — Pulsa REANUDAR para continuar", fg="#38BDF8")
+        window.bell()
+
+        if origen == "TH":
+            actualizar_indicador(lbl_estado_th, "T/H: LISTO", COLOR_RECUPERADO)
+        elif origen == "RADAR":
+            actualizar_indicador(lbl_estado_radar, "Radar: LISTO", COLOR_RECUPERADO)
+        elif origen == "MEDIA":
+            actualizar_indicador(lbl_estado_media, "Media: LISTO", COLOR_RECUPERADO)
+        elif origen == "COM":
+            actualizar_indicador(lbl_estado_com, "Com: LISTO", COLOR_RECUPERADO)
+
 if mySerial is None or not mySerial.is_open:
     registrar_evento("Alarma", f"Error: El puerto serie no está abierto ({device})")
 
@@ -296,11 +374,13 @@ def leer_datos():
                     # CÓDIGO 9: Heartbeat recibido del Satélite
                     if codigo == '9':
                         parpadear_heartbeat()
-                        actualizar_indicador(lbl_estado_com, "Com: OK", COLOR_OK)
+                        if not (alarma_activa and tipo_alarma_activa == "COM"):
+                            actualizar_indicador(lbl_estado_com, "Com: OK", COLOR_OK)
                         continue
 
-                    if codigo not in ('88', '99'):
-                        actualizar_indicador(lbl_estado_com, "Com: OK", COLOR_OK)
+                    if codigo not in ('88', '99', '90'):
+                        if not (alarma_activa and tipo_alarma_activa == "COM"):
+                            actualizar_indicador(lbl_estado_com, "Com: OK", COLOR_OK)
 
                     # CÓDIGO 1: Temperatura y Humedad -> "1:temp:hum"
                     if codigo == '1' and len(trozos) >= 3 and not sistema_pausado and not th_pausado:
@@ -322,11 +402,13 @@ def leer_datos():
                             medias_temp.append(media_val)
                             comprobar_alarma_temperatura(media_val)
 
+                        recortar_ultimas_10_th()
                         linea_temp.set_data(eje_x, temperaturas)
                         linea_hum.set_data(eje_x, humedad)
                         linea_med.set_data(eje_x_med, medias_temp)
                         actualizar_etiquetas_th()
-                        ax.set_xlim(max(0, t_actual - 15), max(20, t_actual + 5))
+                        if eje_x:
+                            ax.set_xlim(max(0, eje_x[0] - 1), max(20, eje_x[-1] + 3))
                         ax.set_ylim(0, 100)
                         canvas.draw()
 
@@ -340,6 +422,7 @@ def leer_datos():
 
                             eje_x_med.append(t_actual)
                             medias_temp.append(media_val)
+                            recortar_ultimas_10_th()
                             linea_med.set_data(eje_x_med, medias_temp)
                             canvas.draw()
 
@@ -349,18 +432,19 @@ def leer_datos():
                         ang_grados = float(trozos[2])
                         ang_rad = math.radians(ang_grados)
 
-                        angulos_radar.append(ang_rad)
-                        distancias_radar.append(dist_val)
-                        if len(angulos_radar) > 15:
-                            angulos_radar.pop(0)
-                            distancias_radar.pop(0)
-                        
                         if modo_radar_actual == "AUTO":
                             actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
                         elif modo_radar_actual == "FIJADO":
                             actualizar_indicador(lbl_estado_radar, f"Radar: {int(ang_grados)}°", "#2563EB")
 
-                        r_lim = max(100, max(distancias_radar) + 10)
+                        if dist_val > 0:
+                            angulos_radar.append(ang_rad)
+                            distancias_radar.append(dist_val)
+                            if len(angulos_radar) > 15:
+                                angulos_radar.pop(0)
+                                distancias_radar.pop(0)
+
+                        r_lim = max(100, max(distancias_radar) + 10) if distancias_radar else 100
                         puntos_radar.set_data(angulos_radar, distancias_radar)
                         linea_barrido.set_data([0, ang_rad], [0, r_lim])
                         if modo_radar_actual == "FIJADO" and angulo_fijado_usuario is not None:
@@ -369,7 +453,41 @@ def leer_datos():
                         actualizar_etiquetas_radar()
                         canvas.draw()
 
-                    # ESTADO DE TARGET LOCK DESDE EL SATÉLITE -> "Lock:1:angulo" / "Lock:0"
+                    # DESCARGA DE CAJA NEGRA -> BB_TH / BB_T10 / BB_RAD
+                    elif codigo == 'BB_TH' and len(trozos) >= 7:
+                        resumen = (f"Temp Máx={trozos[1]}°C, Mín={trozos[2]}°C, Última={trozos[3]}°C | "
+                                   f"Hum Máx={trozos[4]}%, Mín={trozos[5]}%, Última={trozos[6]}%")
+                        guardar_caja_negra("RESUMEN T/H OFFLINE (7s)", resumen)
+                        registrar_evento("Observación", "Descarga de resumen T/H de Caja Negra recibida")
+
+                    elif codigo == 'BB_T10' and len(trozos) >= 2:
+                        valores_str = trozos[1].split(',')
+                        guardar_caja_negra("ÚLTIMAS 10 TEMPERATURAS OFFLINE", trozos[1])
+                        if tiempo_inicio is None:
+                            tiempo_inicio = time.time()
+                        t_base = round(time.time() - tiempo_inicio, 1)
+                        n_pts = len(valores_str)
+                        for idx_p, val_s in enumerate(valores_str):
+                            try:
+                                val_f = float(val_s)
+                                t_pt = round(max(0.0, t_base - (n_pts - 1 - idx_p) * 7.0), 1)
+                                eje_x.append(t_pt)
+                                temperaturas.append(val_f)
+                                humedad.append(None)
+                            except ValueError:
+                                pass
+                        recortar_ultimas_10_th()
+                        linea_temp.set_data(eje_x, temperaturas)
+                        actualizar_etiquetas_th()
+                        if eje_x:
+                            ax.set_xlim(max(0, eje_x[0] - 1), max(20, eje_x[-1] + 3))
+                        canvas.draw_idle()
+
+                    elif codigo == 'BB_RAD' and len(trozos) >= 2:
+                        guardar_caja_negra("ÚLTIMO BARRIDO RADAR (0°-180°)", trozos[1])
+                        tituloLabel.config(text="Caja Negra descargada en caja_negra.txt", fg="#38BDF8")
+
+                    # ESTADO DE TARGET LOCK DESDE EL SATÉLITE
                     elif codigo == 'Lock' and len(trozos) >= 2:
                         if modo_radar_actual == "TRACK":
                             if trozos[1] == '1':
@@ -383,7 +501,7 @@ def leer_datos():
                                 tituloLabel.config(text="Radar: Modo seguimiento buscando (< 40 cm)", fg="white")
                             canvas.draw()
 
-                    # CÓDIGO 7: Posición Orbital -> "7:X:Y:Z" (Versión 3)
+                    # CÓDIGO 7: Posición Orbital -> "7:X:Y:Z"
                     elif codigo == '7' and len(trozos) >= 4 and not sistema_pausado and not orbita_pausada:
                         x_pos = float(trozos[1])
                         y_pos = float(trozos[2])
@@ -396,29 +514,37 @@ def leer_datos():
                         punto_satelite.set_data([x_pos], [y_pos])
                         canvas.draw()
 
-                    # ALARMAS DESDE ARDUINO
+                    # ALARMAS Y RECUPERACIONES DESDE ARDUINO
                     elif codigo == '3':
                         actualizar_indicador(lbl_estado_th, "T/H: FALLO", COLOR_FALLO)
-                        activar_parada_por_alarma("ALARMA: Fallo en sensor Temperatura/Humedad")
+                        activar_parada_por_alarma("ALARMA: Fallo en sensor Temperatura/Humedad", "TH")
+                    elif codigo == '30':
+                        notificar_alarma_corregida("TH", "Sensor Temperatura/Humedad corregido")
                     elif codigo == '5':
                         actualizar_indicador(lbl_estado_radar, "Radar: FALLO", COLOR_FALLO)
-                        activar_parada_por_alarma("ALARMA: Fallo en sensor de Distancia")
+                        activar_parada_por_alarma("ALARMA: Fallo en sensor de Distancia", "RADAR")
+                    elif codigo == '50':
+                        notificar_alarma_corregida("RADAR", "Sensor de Distancia corregido")
                     elif codigo == '6':
                         actualizar_indicador(lbl_estado_media, "Media: ALARMA", COLOR_FALLO)
-                        activar_parada_por_alarma("ALARMA SATÉLITE: 3 medias consecutivas excesivas")
+                        activar_parada_por_alarma("ALARMA SATÉLITE: 3 medias consecutivas excesivas", "MEDIA")
+                    elif codigo == '60':
+                        notificar_alarma_corregida("MEDIA", "Media de temperatura en rango normal")
                     elif codigo == '88':
                         registrar_evento("Alarma", "Arduino Tierra descartó un mensaje corrupto del Satélite")
                         tituloLabel.config(text="Aviso: Trama corrupta descartada en Tierra", fg="#FBBF24")
                     elif codigo == '99':
                         actualizar_indicador(lbl_estado_com, "Com: FALLO", COLOR_FALLO)
-                        activar_parada_por_alarma("ALARMA: Pérdida de comunicación con el Satélite")
+                        activar_parada_por_alarma("ALARMA: Pérdida de comunicación con el Satélite", "COM")
+                    elif codigo == '90':
+                        notificar_alarma_corregida("COM", "Enlace con Satélite restablecido")
 
                 except Exception as e:
                     print(f"Error al procesar la línea: {e}")
 
     window.after(200, leer_datos)
 
-# --- FUNCIONES DE VALIDACIÓN Y CONTROL INDIVIDUAL ---
+# --- FUNCIONES DE VALIDACIÓN Y CONTROL INDIVIDUAL ALTERNABLE ---
 def leer_entero(casilla, nombre, minimo, maximo):
     texto = casilla.get().strip()
     try:
@@ -431,11 +557,11 @@ def leer_entero(casilla, nombre, minimo, maximo):
         return None
     return valor
 
-# BOTÓN INICIAR: Resetea completamente las gráficas y pone todos los indicadores en verde
+# BOTÓN INICIAR
 def AClick():
     global temperaturas, humedad, medias_temp, eje_x, eje_x_med
     global angulos_radar, distancias_radar, orbita_x, orbita_y
-    global tiempo_inicio, sistema_pausado, th_pausado, radar_pausado, orbita_pausada, alarma_activa
+    global tiempo_inicio, sistema_pausado, th_pausado, radar_pausado, orbita_pausada, alarma_activa, tipo_alarma_activa
     global indice_cola, total_en_cola, contador_medias_altas_tierra
 
     temperaturas.clear()
@@ -457,6 +583,8 @@ def AClick():
     radar_pausado = False
     orbita_pausada = False
     alarma_activa = False
+    tipo_alarma_activa = None
+    actualizar_apariencia_botones_toggle()
 
     linea_temp.set_data([], [])
     linea_hum.set_data([], [])
@@ -486,27 +614,99 @@ def AClick():
         tituloLabel.config(text="Error: El puerto serie no está abierto", fg="#F87171")
         actualizar_indicador(lbl_estado_com, "Com: SIN PUERTO", COLOR_FALLO)
 
-# BOTÓN PARAR T/H: Pausa solo T/H (8:0) y pone su indicador en amarillo
-def PararTHClick():
-    global th_pausado
-    th_pausado = True
-    if enviar_con_checksum("8:0"):
-        registrar_evento("Comando", "Parar recepción T/H (8:0)")
-        tituloLabel.config(text="Recepción T/H Parada", fg="white")
-        actualizar_indicador(lbl_estado_th, "T/H: PAUSA", COLOR_PAUSA)
+# BOTÓN ALTERNABLE PARAR / REANUDAR T/H
+def ToggleTHClick():
+    global th_pausado, sistema_pausado, alarma_activa, tipo_alarma_activa, contador_medias_altas_tierra
+    if tiempo_inicio is None:
+        AClick()
+        return
 
-# BOTÓN PARAR RADAR: Pausa solo Radar (4:0) y pone su indicador en amarillo
-def PararRadarClick():
-    global radar_pausado
-    radar_pausado = True
-    if enviar_con_checksum("4:0"):
-        registrar_evento("Comando", "Parar recepción Radar (4:0)")
-        tituloLabel.config(text="Recepción Radar Parada", fg="white")
-        actualizar_indicador(lbl_estado_radar, "Radar: PAUSA", COLOR_PAUSA)
+    if not th_pausado:
+        th_pausado = True
+        if enviar_con_checksum("8:0"):
+            registrar_evento("Comando", "Parar recepción T/H (8:0)")
+            tituloLabel.config(text="Recepción T/H Parada", fg="white")
+            actualizar_indicador(lbl_estado_th, "T/H: PAUSA", COLOR_PAUSA)
+    else:
+        if len(eje_x) > 0:
+            t_hueco = round(time.time() - tiempo_inicio, 1)
+            eje_x.append(t_hueco)
+            temperaturas.append(None)
+            humedad.append(None)
+        if len(eje_x_med) > 0:
+            t_hueco = round(time.time() - tiempo_inicio, 1)
+            eje_x_med.append(t_hueco)
+            medias_temp.append(None)
+        recortar_ultimas_10_th()
 
-# BOTÓN REANUDAR: Retoma T/H y Radar, generando el hueco si T/H estaba pausado
+        th_pausado = False
+        sistema_pausado = False
+        if tipo_alarma_activa in ("TH", "MEDIA"):
+            alarma_activa = False
+            tipo_alarma_activa = None
+        contador_medias_altas_tierra = 0
+
+        if enviar_con_checksum("8:1"):
+            registrar_evento("Comando", "Reanudar recepción T/H (8:1)")
+            tituloLabel.config(text="Recepción T/H Reanudada", fg="white")
+            actualizar_indicador(lbl_estado_th, "T/H: OK", COLOR_OK)
+            actualizar_indicador(lbl_estado_media, "Media: OK", COLOR_OK)
+
+    actualizar_apariencia_botones_toggle()
+
+# BOTÓN ALTERNABLE PARAR / REANUDAR RADAR
+def ToggleRadarClick():
+    global radar_pausado, sistema_pausado, alarma_activa, tipo_alarma_activa
+    if tiempo_inicio is None:
+        AClick()
+        return
+
+    if not radar_pausado:
+        radar_pausado = True
+        if enviar_con_checksum("4:0"):
+            registrar_evento("Comando", "Parar recepción Radar (4:0)")
+            tituloLabel.config(text="Recepción Radar Parada", fg="white")
+            actualizar_indicador(lbl_estado_radar, "Radar: PAUSA", COLOR_PAUSA)
+    else:
+        radar_pausado = False
+        sistema_pausado = False
+        if tipo_alarma_activa == "RADAR":
+            alarma_activa = False
+            tipo_alarma_activa = None
+
+        if enviar_con_checksum("4:1"):
+            registrar_evento("Comando", "Reanudar recepción Radar (4:1)")
+            tituloLabel.config(text="Recepción Radar Reanudada", fg="white")
+            actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
+
+    actualizar_apariencia_botones_toggle()
+
+# BOTÓN ALTERNABLE PARAR / REANUDAR ÓRBITA
+def ToggleOrbitaClick():
+    global orbita_pausada, sistema_pausado
+    if tiempo_inicio is None:
+        AClick()
+        return
+
+    if not orbita_pausada:
+        orbita_pausada = True
+        if enviar_con_checksum("6:0"):
+            registrar_evento("Comando", "Órbita Pausada (6:0)")
+            tituloLabel.config(text="Órbita Pausada", fg="white")
+            actualizar_indicador(lbl_estado_orbita, "Órbita: PAUSA", COLOR_PAUSA)
+    else:
+        orbita_pausada = False
+        sistema_pausado = False
+        if enviar_con_checksum("6:1"):
+            registrar_evento("Comando", "Órbita Reanudada (6:1)")
+            tituloLabel.config(text="Órbita Reanudada", fg="white")
+            actualizar_indicador(lbl_estado_orbita, "Órbita: OK", COLOR_OK)
+
+    actualizar_apariencia_botones_toggle()
+
+# BOTÓN REANUDAR TODO
 def CClick():
-    global sistema_pausado, th_pausado, radar_pausado, orbita_pausada, alarma_activa, contador_medias_altas_tierra
+    global sistema_pausado, th_pausado, radar_pausado, orbita_pausada, alarma_activa, tipo_alarma_activa, contador_medias_altas_tierra
     if tiempo_inicio is None:
         AClick()
         return
@@ -521,25 +721,29 @@ def CClick():
             t_hueco = round(time.time() - tiempo_inicio, 1)
             eje_x_med.append(t_hueco)
             medias_temp.append(None)
+        recortar_ultimas_10_th()
 
     sistema_pausado = False
     th_pausado = False
     radar_pausado = False
     orbita_pausada = False
     alarma_activa = False
+    tipo_alarma_activa = None
     contador_medias_altas_tierra = 0
+    actualizar_apariencia_botones_toggle()
 
     ok1 = enviar_con_checksum("3:3")
     ok2 = enviar_con_checksum("8:1")
     ok3 = enviar_con_checksum("4:1")
     ok4 = enviar_con_checksum("6:1")
     if ok1 and ok2 and ok3 and ok4:
-        registrar_evento("Comando", "Reanudar recepción T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)")
-        tituloLabel.config(text="Recepción Reanudada", fg="white")
+        registrar_evento("Comando", "Reanudar todo: T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)")
+        tituloLabel.config(text="Recepción Total Reanudada", fg="white")
         actualizar_indicador(lbl_estado_th, "T/H: OK", COLOR_OK)
         actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
         actualizar_indicador(lbl_estado_orbita, "Órbita: OK", COLOR_OK)
         actualizar_indicador(lbl_estado_media, "Media: OK", COLOR_OK)
+        actualizar_indicador(lbl_estado_com, "Com: OK", COLOR_OK)
 
 def fijar_periodo_th():
     ms = leer_entero(entrada_periodo_th, "Periodo T/H", 500, 60000)
@@ -560,7 +764,6 @@ def fijar_periodo_orbita():
         tituloLabel.config(text=f"Periodo Órbita: {ms} ms", fg="white")
 
 def aplicar_angulo_fijado(grados):
-    """Fija el ángulo del radar (por clic o caja de texto) anulando AUTO y TRACK."""
     global modo_radar_actual, angulo_fijado_usuario
     grados = max(0, min(180, int(round(grados))))
     modo_radar_actual = "FIJADO"
@@ -609,7 +812,6 @@ def activar_track_servo():
     canvas.draw_idle()
 
 def al_hacer_clic_radar(event):
-    """Permite apuntar el servo haciendo clic directamente en la gráfica polar del radar."""
     if event.inaxes != ax_radar or event.xdata is None:
         return
     grados = math.degrees(event.xdata)
@@ -622,38 +824,11 @@ def al_hacer_clic_radar(event):
     else:
         aplicar_angulo_fijado(0)
 
-def toggle_distancia(estado):
-    global radar_pausado
-    cmd = f"4:{estado}"
-    if enviar_con_checksum(cmd):
-        radar_pausado = (estado == 0)
-        txt = "Reanudada" if estado == 1 else "Pausada"
-        registrar_evento("Comando", f"Distancia {txt} ({cmd})")
-        tituloLabel.config(text=f"Distancia {txt}", fg="white")
-        if estado == 0:
-            actualizar_indicador(lbl_estado_radar, "Radar: PAUSA", COLOR_PAUSA)
-        else:
-            actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
-
-def toggle_orbita(estado):
-    global orbita_pausada
-    cmd = f"6:{estado}"
-    if enviar_con_checksum(cmd):
-        orbita_pausada = (estado == 0)
-        txt = "Reanudada" if estado == 1 else "Pausada"
-        registrar_evento("Comando", f"Órbita {txt} ({cmd})")
-        tituloLabel.config(text=f"Órbita {txt}", fg="white")
-        if estado == 0:
-            actualizar_indicador(lbl_estado_orbita, "Órbita: PAUSA", COLOR_PAUSA)
-        else:
-            actualizar_indicador(lbl_estado_orbita, "Órbita: OK", COLOR_OK)
-
 def simular_error_cs():
     if enviar_con_checksum("Corromper"):
         registrar_evento("Comando", "Simulación de error Checksum solicitada (Corromper)")
         tituloLabel.config(text="Enviada orden de simular corrupción CS", fg="#FBBF24")
 
-# PROTOCOLO NUMÉRICO PARA LA MEDIA: 10:1 (Satélite) | 10:0 (Tierra)
 def MediaSateliteClick():
     global calcular_en_satelite
     calcular_en_satelite = True
@@ -674,7 +849,6 @@ def enviar_max_temp():
         registrar_evento("Comando", f"Nuevo límite Tª máxima: {valor}°C")
         tituloLabel.config(text=f"Límite Tª Alarma: {valor}°C", fg="white")
 
-# BOTÓN CERRAR: Detiene la transmisión, cierra el puerto serie de forma segura y finaliza el programa
 def cerrar_programa():
     try:
         if mySerial and mySerial.is_open:
@@ -687,7 +861,7 @@ def cerrar_programa():
     window.quit()
     window.destroy()
 
-# Configuramos la ventana de la interfaz más alargada horizontalmente (panorámica):
+# Configuramos la ventana de la interfaz panorámica:
 window = Tk()
 window.title("Control y Monitorización Arduino - Versión 4")
 window.geometry("1440x630")
@@ -700,7 +874,7 @@ window.rowconfigure(13, weight=0)
 window.columnconfigure(0, weight=1)
 window.columnconfigure(1, weight=4)
 
-# --- FILA 0: CUADRO HEARTBEAT (ARRIBA IZQUIERDA) + TÍTULO + INDICADORES DE ESTADO ---
+# --- FILA 0: CUADRO HEARTBEAT + TÍTULO + INDICADORES DE ESTADO ---
 frame_superior = Frame(window, bg=COLOR_FONDO)
 frame_superior.grid(row=0, column=0, columnspan=2, padx=10, pady=(6, 2), sticky="ew")
 
@@ -746,17 +920,21 @@ AButton.grid(row=1, column=0, padx=10, pady=2, sticky=N + S + E + W)
 
 frame_parar = Frame(window, bg=COLOR_FONDO)
 frame_parar.grid(row=2, column=0, padx=10, pady=2, sticky="nsew")
-frame_parar.columnconfigure(0, weight=1, uniform="parar_half")
-frame_parar.columnconfigure(1, weight=1, uniform="parar_half")
+frame_parar.columnconfigure(0, weight=1, uniform="parar_tercios")
+frame_parar.columnconfigure(1, weight=1, uniform="parar_tercios")
+frame_parar.columnconfigure(2, weight=1, uniform="parar_tercios")
 frame_parar.rowconfigure(0, weight=1)
 
-BButtonTH = Button(frame_parar, text="Parar T/H", bg="#BC0C0C", fg="white", font=("Arial", 9, "bold"), command=PararTHClick)
+BButtonTH = Button(frame_parar, text="Parar T/H", bg="#BC0C0C", fg="white", font=("Arial", 8, "bold"), command=ToggleTHClick)
 BButtonTH.grid(row=0, column=0, padx=(0, 2), sticky="nsew")
 
-BButtonRadar = Button(frame_parar, text="Parar Radar", bg="#DC2626", fg="white", font=("Arial", 9, "bold"), command=PararRadarClick)
-BButtonRadar.grid(row=0, column=1, padx=(2, 0), sticky="nsew")
+BButtonRadar = Button(frame_parar, text="Parar Radar", bg="#DC2626", fg="white", font=("Arial", 8, "bold"), command=ToggleRadarClick)
+BButtonRadar.grid(row=0, column=1, padx=2, sticky="nsew")
 
-CButton = Button(window, text="Reanudar", bg='#818CF8', fg="white", font=("Arial", 10, "bold"), command=CClick)
+BButtonOrbita = Button(frame_parar, text="Parar Órb.", bg="#B91C1C", fg="white", font=("Arial", 8, "bold"), command=ToggleOrbitaClick)
+BButtonOrbita.grid(row=0, column=2, padx=(2, 0), sticky="nsew")
+
+CButton = Button(window, text="Reanudar Todo", bg='#818CF8', fg="white", font=("Arial", 10, "bold"), command=CClick)
 CButton.grid(row=3, column=0, padx=10, pady=2, sticky=N + S + E + W)
 
 frame_pth = Frame(window, bg=COLOR_FONDO)
@@ -774,8 +952,6 @@ entrada_periodo_dist = Entry(frame_pdist, width=6, font=('Arial', 9), justify='c
 entrada_periodo_dist.insert(0, "1000")
 entrada_periodo_dist.pack(side=LEFT, padx=3)
 Button(frame_pdist, text="Fijar", bg="#2563EB", fg="white", font=('Arial', 8, 'bold'), command=fijar_periodo_dist).pack(side=LEFT, padx=(0, 2))
-Button(frame_pdist, text="Off", bg="#B91C1C", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_distancia(0)).pack(side=LEFT, padx=1)
-Button(frame_pdist, text="On", bg="#15803D", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_distancia(1)).pack(side=LEFT, padx=1)
 
 frame_porb = Frame(window, bg=COLOR_FONDO)
 frame_porb.grid(row=6, column=0, padx=10, pady=1, sticky=N + S + E + W)
@@ -784,10 +960,7 @@ entrada_periodo_orbita = Entry(frame_porb, width=6, font=('Arial', 9), justify='
 entrada_periodo_orbita.insert(0, "1000")
 entrada_periodo_orbita.pack(side=LEFT, padx=3)
 Button(frame_porb, text="Fijar", bg="#2563EB", fg="white", font=('Arial', 8, 'bold'), command=fijar_periodo_orbita).pack(side=LEFT, padx=(0, 2))
-Button(frame_porb, text="Off", bg="#B91C1C", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_orbita(0)).pack(side=LEFT, padx=1)
-Button(frame_porb, text="On", bg="#15803D", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_orbita(1)).pack(side=LEFT, padx=1)
 
-# Fila 7: Ángulo Servo (0-180°) + Barrido + Track
 frame_ang = Frame(window, bg=COLOR_FONDO)
 frame_ang.grid(row=7, column=0, padx=10, pady=1, sticky=N + S + E + W)
 Label(frame_ang, text="Ángulo (0-180°):", width=14, anchor="w", font=('Arial', 8, 'bold'), bg=COLOR_FONDO, fg="white").pack(side=LEFT)
@@ -798,10 +971,10 @@ Button(frame_ang, text="Fijar", bg="#2563EB", fg="white", font=('Arial', 8, 'bol
 Button(frame_ang, text="Barrido", bg="#7C3AED", fg="white", font=('Arial', 8, 'bold'), command=activar_barrido_servo).pack(side=LEFT, padx=1)
 Button(frame_ang, text="Track", bg="#0284C7", fg="white", font=('Arial', 8, 'bold'), command=activar_track_servo).pack(side=LEFT, padx=1)
 
-MediaSat = Button(window, text='Media Satélite (10:1)', bg="#FBAE14", fg='white', font=('Arial', 9, 'bold'), command=MediaSateliteClick)
+MediaSat = Button(window, text='Media Satélite', bg="#FBAE14", fg='white', font=('Arial', 9, 'bold'), command=MediaSateliteClick)
 MediaSat.grid(row=8, column=0, padx=10, pady=2, sticky=N + S + E + W)
 
-MediaTie = Button(window, text='Media Tierra (10:0)', bg="#19E4DE", fg='white', font=('Arial', 9, 'bold'), command=MediaTierraClick)
+MediaTie = Button(window, text='Media Tierra', bg="#19E4DE", fg='white', font=('Arial', 9, 'bold'), command=MediaTierraClick)
 MediaTie.grid(row=9, column=0, padx=10, pady=2, sticky=N + S + E + W)
 
 frame_max = Frame(window, bg=COLOR_FONDO)
@@ -820,7 +993,7 @@ Button(frame_obs, text="Anotar Obs.", bg="#4B5563", fg="white", font=('Arial', 8
 
 frame_logs = Frame(window, bg=COLOR_FONDO)
 frame_logs.grid(row=12, column=0, padx=10, pady=2, sticky=N + S + E + W)
-Button(frame_logs, text="Eventos (Log)", bg="#1F2937", fg="white", font=('Arial', 8, 'bold'), command=abrir_ventana_eventos).pack(side=LEFT, fill=X, expand=True, padx=(0, 3))
+Button(frame_logs, text="Eventos / Caja Negra", bg="#1F2937", fg="white", font=('Arial', 8, 'bold'), command=abrir_ventana_eventos).pack(side=LEFT, fill=X, expand=True, padx=(0, 3))
 Button(frame_logs, text="Error CS", bg="#B45309", fg="white", font=('Arial', 8, 'bold'), command=simular_error_cs).pack(side=LEFT)
 
 CerrarButton = Button(window, text="Cerrar", bg="#DC2626", fg="white", font=("Arial", 9, "bold"), command=cerrar_programa)
@@ -832,11 +1005,11 @@ ax = fig.add_subplot(131, facecolor=COLOR_GRAFICA_INTERIOR)
 ax_radar = fig.add_subplot(132, projection='polar', facecolor=COLOR_GRAFICA_INTERIOR)
 ax_orbita = fig.add_subplot(133, facecolor=COLOR_GRAFICA_INTERIOR)
 
-# Subgráfica 1: Temperatura, Humedad y Media
+# Subgráfica 1: Temperatura, Humedad y Media (últimas 10 tomas)
 linea_temp, = ax.plot([], [], color='#F87171', marker='o', label='Temp')
 linea_hum, = ax.plot([], [], color='#38BDF8', marker='o', label='Hum')
 linea_med, = ax.plot([], [], color='#4ADE80', marker='s', linestyle='--', label='Media (10)')
-ax.set_title("Evolución Tª, Humedad y Media", fontsize=10, color='white')
+ax.set_title("Tª, Humedad y Media (Últimas 10)", fontsize=10, color='white')
 ax.set_xlabel("Tiempo (s)", color='white')
 ax.set_ylabel("Valor", color='white')
 ax.tick_params(colors='white')
@@ -845,7 +1018,7 @@ for spine in ax.spines.values():
 ax.legend(loc='upper left', fontsize=8, facecolor=COLOR_FONDO, edgecolor='#475569', labelcolor='white')
 ax.grid(True, color='#334155', linestyle='--', alpha=0.7)
 
-# Etiquetas pequeñas y translúcidas justo en el punto para T y H (rojo=máx, azul=mín, amarillo=última)
+# Etiquetas pequeñas y translúcidas justo en el punto para T y H
 estilo_max = dict(boxstyle="round,pad=0.14", fc="#7F1D1D", ec="#EF4444", lw=0.7, alpha=0.72)
 estilo_min = dict(boxstyle="round,pad=0.14", fc="#1E3A8A", ec="#3B82F6", lw=0.7, alpha=0.72)
 estilo_ult = dict(boxstyle="round,pad=0.14", fc="#713F12", ec="#FACC15", lw=0.7, alpha=0.72)
@@ -858,7 +1031,7 @@ lbl_h_max = ax.annotate("", xy=(0, 0), xytext=(0, 6), textcoords="offset points"
 lbl_h_min = ax.annotate("", xy=(0, 0), xytext=(0, -11), textcoords="offset points", ha='center', fontsize=6.8, fontweight='bold', color='#93C5FD', bbox=estilo_min, visible=False)
 lbl_h_ult = ax.annotate("", xy=(0, 0), xytext=(7, 0), textcoords="offset points", ha='left', va='center', fontsize=6.8, fontweight='bold', color='#FEF08A', bbox=estilo_ult, visible=False)
 
-# Subgráfica 2: Radar Ultrasonidos (0° a 180°) con control por clic
+# Subgráfica 2: Radar Ultrasonidos (0° a 180°)
 ax_radar.set_thetamin(0)
 ax_radar.set_thetamax(180)
 ax_radar.set_title("Radar (Clic para fijar)", fontsize=10, color='white')
@@ -869,15 +1042,13 @@ puntos_radar, = ax_radar.plot([], [], 'ro', markersize=6, label='Objeto')
 linea_barrido, = ax_radar.plot([], [], '#4ADE80', linewidth=1.5)
 linea_fijada, = ax_radar.plot([], [], '#FACC15', linewidth=1.2, linestyle=':')
 
-# Etiquetas pequeñas y translúcidas justo en el punto para Radar (rojo=más cercana, amarillo=última)
 lbl_rad_min = ax_radar.annotate("", xy=(0, 0), xytext=(0, 6), textcoords="offset points", ha='center', fontsize=6.8, fontweight='bold', color='#FCA5A5', bbox=estilo_max, visible=False)
 lbl_rad_ult = ax_radar.annotate("", xy=(0, 0), xytext=(6, -6), textcoords="offset points", ha='left', fontsize=6.8, fontweight='bold', color='#FEF08A', bbox=estilo_ult, visible=False)
 
-# Subgráfica 3: Órbita Ecuatorial 2D (tierra.jpg recortada sin halo blanco)
-carpeta_actual = os.path.dirname(os.path.abspath(__file__))
+# Subgráfica 3: Órbita Ecuatorial 2D
 posibles_nombres = ["tierra.jpg", "tierra.png", "tierra.png.jpg"]
 ruta_imagen_tierra = next(
-    (os.path.join(carpeta_actual, nombre) for nombre in posibles_nombres if os.path.exists(os.path.join(carpeta_actual, nombre))),
+    (os.path.join(CARPETA_SCRIPT, nombre) for nombre in posibles_nombres if os.path.exists(os.path.join(CARPETA_SCRIPT, nombre))),
     None
 )
 
