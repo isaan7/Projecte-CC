@@ -11,7 +11,7 @@ from matplotlib.figure import Figure                                # Contenedor
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg 
 
 # Configuramos el puerto serie:
-device = 'COM5'
+device = 'COM6'
 try:
     mySerial = serial.Serial(device, 9600) # Abre el puerto a 9600 baudios
 except:
@@ -95,9 +95,26 @@ def verificar_y_extraer(trama):
         return payload
     return None
 
-# --- FUNCIONES DE INDICADORES DE ESTADO Y HEARTBEAT ---
+# --- FUNCIONES DE INDICADORES DE ESTADO Y SINCRONIZACIÓN DE BOTONES ---
 def actualizar_indicador(etiqueta, texto, color_bg):
     etiqueta.config(text=texto, bg=color_bg)
+
+def actualizar_apariencia_botones_toggle():
+    """Sincroniza el texto y color de cada botón individual entre Parar y Reanudar."""
+    if th_pausado:
+        BButtonTH.config(text="Reanudar T/H", bg="#15803D")
+    else:
+        BButtonTH.config(text="Parar T/H", bg="#BC0C0C")
+
+    if radar_pausado:
+        BButtonRadar.config(text="Reanudar Radar", bg="#15803D")
+    else:
+        BButtonRadar.config(text="Parar Radar", bg="#DC2626")
+
+    if orbita_pausada:
+        BButtonOrbita.config(text="Reanudar Órb.", bg="#15803D")
+    else:
+        BButtonOrbita.config(text="Parar Órb.", bg="#B91C1C")
 
 def parpadear_heartbeat():
     """Enciende el indicador de latido en verde brillante durante 220 ms al recibir heartbeat."""
@@ -307,6 +324,7 @@ def activar_parada_por_alarma(mensaje_alarma, origen="GENERAL"):
         th_pausado = True
         radar_pausado = True
         orbita_pausada = True
+        actualizar_apariencia_botones_toggle()
         enviar_con_checksum("3:2")
         registrar_evento("Alarma", mensaje_alarma)
         tituloLabel.config(text=mensaje_alarma, fg="#F87171")
@@ -414,18 +432,19 @@ def leer_datos():
                         ang_grados = float(trozos[2])
                         ang_rad = math.radians(ang_grados)
 
-                        angulos_radar.append(ang_rad)
-                        distancias_radar.append(dist_val)
-                        if len(angulos_radar) > 15:
-                            angulos_radar.pop(0)
-                            distancias_radar.pop(0)
-                        
                         if modo_radar_actual == "AUTO":
                             actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
                         elif modo_radar_actual == "FIJADO":
                             actualizar_indicador(lbl_estado_radar, f"Radar: {int(ang_grados)}°", "#2563EB")
 
-                        r_lim = max(100, max(distancias_radar) + 10)
+                        if dist_val > 0:
+                            angulos_radar.append(ang_rad)
+                            distancias_radar.append(dist_val)
+                            if len(angulos_radar) > 15:
+                                angulos_radar.pop(0)
+                                distancias_radar.pop(0)
+
+                        r_lim = max(100, max(distancias_radar) + 10) if distancias_radar else 100
                         puntos_radar.set_data(angulos_radar, distancias_radar)
                         linea_barrido.set_data([0, ang_rad], [0, r_lim])
                         if modo_radar_actual == "FIJADO" and angulo_fijado_usuario is not None:
@@ -525,7 +544,7 @@ def leer_datos():
 
     window.after(200, leer_datos)
 
-# --- FUNCIONES DE VALIDACIÓN Y CONTROL INDIVIDUAL ---
+# --- FUNCIONES DE VALIDACIÓN Y CONTROL INDIVIDUAL ALTERNABLE ---
 def leer_entero(casilla, nombre, minimo, maximo):
     texto = casilla.get().strip()
     try:
@@ -565,6 +584,7 @@ def AClick():
     orbita_pausada = False
     alarma_activa = False
     tipo_alarma_activa = None
+    actualizar_apariencia_botones_toggle()
 
     linea_temp.set_data([], [])
     linea_hum.set_data([], [])
@@ -594,23 +614,97 @@ def AClick():
         tituloLabel.config(text="Error: El puerto serie no está abierto", fg="#F87171")
         actualizar_indicador(lbl_estado_com, "Com: SIN PUERTO", COLOR_FALLO)
 
-def PararTHClick():
-    global th_pausado
-    th_pausado = True
-    if enviar_con_checksum("8:0"):
-        registrar_evento("Comando", "Parar recepción T/H (8:0)")
-        tituloLabel.config(text="Recepción T/H Parada", fg="white")
-        actualizar_indicador(lbl_estado_th, "T/H: PAUSA", COLOR_PAUSA)
+# BOTÓN ALTERNABLE PARAR / REANUDAR T/H
+def ToggleTHClick():
+    global th_pausado, sistema_pausado, alarma_activa, tipo_alarma_activa, contador_medias_altas_tierra
+    if tiempo_inicio is None:
+        AClick()
+        return
 
-def PararRadarClick():
-    global radar_pausado
-    radar_pausado = True
-    if enviar_con_checksum("4:0"):
-        registrar_evento("Comando", "Parar recepción Radar (4:0)")
-        tituloLabel.config(text="Recepción Radar Parada", fg="white")
-        actualizar_indicador(lbl_estado_radar, "Radar: PAUSA", COLOR_PAUSA)
+    if not th_pausado:
+        th_pausado = True
+        if enviar_con_checksum("8:0"):
+            registrar_evento("Comando", "Parar recepción T/H (8:0)")
+            tituloLabel.config(text="Recepción T/H Parada", fg="white")
+            actualizar_indicador(lbl_estado_th, "T/H: PAUSA", COLOR_PAUSA)
+    else:
+        if len(eje_x) > 0:
+            t_hueco = round(time.time() - tiempo_inicio, 1)
+            eje_x.append(t_hueco)
+            temperaturas.append(None)
+            humedad.append(None)
+        if len(eje_x_med) > 0:
+            t_hueco = round(time.time() - tiempo_inicio, 1)
+            eje_x_med.append(t_hueco)
+            medias_temp.append(None)
+        recortar_ultimas_10_th()
 
-# BOTÓN REANUDAR
+        th_pausado = False
+        sistema_pausado = False
+        if tipo_alarma_activa in ("TH", "MEDIA"):
+            alarma_activa = False
+            tipo_alarma_activa = None
+        contador_medias_altas_tierra = 0
+
+        if enviar_con_checksum("8:1"):
+            registrar_evento("Comando", "Reanudar recepción T/H (8:1)")
+            tituloLabel.config(text="Recepción T/H Reanudada", fg="white")
+            actualizar_indicador(lbl_estado_th, "T/H: OK", COLOR_OK)
+            actualizar_indicador(lbl_estado_media, "Media: OK", COLOR_OK)
+
+    actualizar_apariencia_botones_toggle()
+
+# BOTÓN ALTERNABLE PARAR / REANUDAR RADAR
+def ToggleRadarClick():
+    global radar_pausado, sistema_pausado, alarma_activa, tipo_alarma_activa
+    if tiempo_inicio is None:
+        AClick()
+        return
+
+    if not radar_pausado:
+        radar_pausado = True
+        if enviar_con_checksum("4:0"):
+            registrar_evento("Comando", "Parar recepción Radar (4:0)")
+            tituloLabel.config(text="Recepción Radar Parada", fg="white")
+            actualizar_indicador(lbl_estado_radar, "Radar: PAUSA", COLOR_PAUSA)
+    else:
+        radar_pausado = False
+        sistema_pausado = False
+        if tipo_alarma_activa == "RADAR":
+            alarma_activa = False
+            tipo_alarma_activa = None
+
+        if enviar_con_checksum("4:1"):
+            registrar_evento("Comando", "Reanudar recepción Radar (4:1)")
+            tituloLabel.config(text="Recepción Radar Reanudada", fg="white")
+            actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
+
+    actualizar_apariencia_botones_toggle()
+
+# BOTÓN ALTERNABLE PARAR / REANUDAR ÓRBITA
+def ToggleOrbitaClick():
+    global orbita_pausada, sistema_pausado
+    if tiempo_inicio is None:
+        AClick()
+        return
+
+    if not orbita_pausada:
+        orbita_pausada = True
+        if enviar_con_checksum("6:0"):
+            registrar_evento("Comando", "Órbita Pausada (6:0)")
+            tituloLabel.config(text="Órbita Pausada", fg="white")
+            actualizar_indicador(lbl_estado_orbita, "Órbita: PAUSA", COLOR_PAUSA)
+    else:
+        orbita_pausada = False
+        sistema_pausado = False
+        if enviar_con_checksum("6:1"):
+            registrar_evento("Comando", "Órbita Reanudada (6:1)")
+            tituloLabel.config(text="Órbita Reanudada", fg="white")
+            actualizar_indicador(lbl_estado_orbita, "Órbita: OK", COLOR_OK)
+
+    actualizar_apariencia_botones_toggle()
+
+# BOTÓN REANUDAR TODO
 def CClick():
     global sistema_pausado, th_pausado, radar_pausado, orbita_pausada, alarma_activa, tipo_alarma_activa, contador_medias_altas_tierra
     if tiempo_inicio is None:
@@ -636,14 +730,15 @@ def CClick():
     alarma_activa = False
     tipo_alarma_activa = None
     contador_medias_altas_tierra = 0
+    actualizar_apariencia_botones_toggle()
 
     ok1 = enviar_con_checksum("3:3")
     ok2 = enviar_con_checksum("8:1")
     ok3 = enviar_con_checksum("4:1")
     ok4 = enviar_con_checksum("6:1")
     if ok1 and ok2 and ok3 and ok4:
-        registrar_evento("Comando", "Reanudar recepción T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)")
-        tituloLabel.config(text="Recepción Reanudada", fg="white")
+        registrar_evento("Comando", "Reanudar todo: T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)")
+        tituloLabel.config(text="Recepción Total Reanudada", fg="white")
         actualizar_indicador(lbl_estado_th, "T/H: OK", COLOR_OK)
         actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
         actualizar_indicador(lbl_estado_orbita, "Órbita: OK", COLOR_OK)
@@ -728,32 +823,6 @@ def al_hacer_clic_radar(event):
         aplicar_angulo_fijado(180)
     else:
         aplicar_angulo_fijado(0)
-
-def toggle_distancia(estado):
-    global radar_pausado
-    cmd = f"4:{estado}"
-    if enviar_con_checksum(cmd):
-        radar_pausado = (estado == 0)
-        txt = "Reanudada" if estado == 1 else "Pausada"
-        registrar_evento("Comando", f"Distancia {txt} ({cmd})")
-        tituloLabel.config(text=f"Distancia {txt}", fg="white")
-        if estado == 0:
-            actualizar_indicador(lbl_estado_radar, "Radar: PAUSA", COLOR_PAUSA)
-        else:
-            actualizar_indicador(lbl_estado_radar, "Radar: OK", COLOR_OK)
-
-def toggle_orbita(estado):
-    global orbita_pausada
-    cmd = f"6:{estado}"
-    if enviar_con_checksum(cmd):
-        orbita_pausada = (estado == 0)
-        txt = "Reanudada" if estado == 1 else "Pausada"
-        registrar_evento("Comando", f"Órbita {txt} ({cmd})")
-        tituloLabel.config(text=f"Órbita {txt}", fg="white")
-        if estado == 0:
-            actualizar_indicador(lbl_estado_orbita, "Órbita: PAUSA", COLOR_PAUSA)
-        else:
-            actualizar_indicador(lbl_estado_orbita, "Órbita: OK", COLOR_OK)
 
 def simular_error_cs():
     if enviar_con_checksum("Corromper"):
@@ -851,17 +920,21 @@ AButton.grid(row=1, column=0, padx=10, pady=2, sticky=N + S + E + W)
 
 frame_parar = Frame(window, bg=COLOR_FONDO)
 frame_parar.grid(row=2, column=0, padx=10, pady=2, sticky="nsew")
-frame_parar.columnconfigure(0, weight=1, uniform="parar_half")
-frame_parar.columnconfigure(1, weight=1, uniform="parar_half")
+frame_parar.columnconfigure(0, weight=1, uniform="parar_tercios")
+frame_parar.columnconfigure(1, weight=1, uniform="parar_tercios")
+frame_parar.columnconfigure(2, weight=1, uniform="parar_tercios")
 frame_parar.rowconfigure(0, weight=1)
 
-BButtonTH = Button(frame_parar, text="Parar T/H", bg="#BC0C0C", fg="white", font=("Arial", 9, "bold"), command=PararTHClick)
+BButtonTH = Button(frame_parar, text="Parar T/H", bg="#BC0C0C", fg="white", font=("Arial", 8, "bold"), command=ToggleTHClick)
 BButtonTH.grid(row=0, column=0, padx=(0, 2), sticky="nsew")
 
-BButtonRadar = Button(frame_parar, text="Parar Radar", bg="#DC2626", fg="white", font=("Arial", 9, "bold"), command=PararRadarClick)
-BButtonRadar.grid(row=0, column=1, padx=(2, 0), sticky="nsew")
+BButtonRadar = Button(frame_parar, text="Parar Radar", bg="#DC2626", fg="white", font=("Arial", 8, "bold"), command=ToggleRadarClick)
+BButtonRadar.grid(row=0, column=1, padx=2, sticky="nsew")
 
-CButton = Button(window, text="Reanudar", bg='#818CF8', fg="white", font=("Arial", 10, "bold"), command=CClick)
+BButtonOrbita = Button(frame_parar, text="Parar Órb.", bg="#B91C1C", fg="white", font=("Arial", 8, "bold"), command=ToggleOrbitaClick)
+BButtonOrbita.grid(row=0, column=2, padx=(2, 0), sticky="nsew")
+
+CButton = Button(window, text="Reanudar Todo", bg='#818CF8', fg="white", font=("Arial", 10, "bold"), command=CClick)
 CButton.grid(row=3, column=0, padx=10, pady=2, sticky=N + S + E + W)
 
 frame_pth = Frame(window, bg=COLOR_FONDO)
@@ -879,8 +952,6 @@ entrada_periodo_dist = Entry(frame_pdist, width=6, font=('Arial', 9), justify='c
 entrada_periodo_dist.insert(0, "1000")
 entrada_periodo_dist.pack(side=LEFT, padx=3)
 Button(frame_pdist, text="Fijar", bg="#2563EB", fg="white", font=('Arial', 8, 'bold'), command=fijar_periodo_dist).pack(side=LEFT, padx=(0, 2))
-Button(frame_pdist, text="Off", bg="#B91C1C", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_distancia(0)).pack(side=LEFT, padx=1)
-Button(frame_pdist, text="On", bg="#15803D", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_distancia(1)).pack(side=LEFT, padx=1)
 
 frame_porb = Frame(window, bg=COLOR_FONDO)
 frame_porb.grid(row=6, column=0, padx=10, pady=1, sticky=N + S + E + W)
@@ -889,8 +960,6 @@ entrada_periodo_orbita = Entry(frame_porb, width=6, font=('Arial', 9), justify='
 entrada_periodo_orbita.insert(0, "1000")
 entrada_periodo_orbita.pack(side=LEFT, padx=3)
 Button(frame_porb, text="Fijar", bg="#2563EB", fg="white", font=('Arial', 8, 'bold'), command=fijar_periodo_orbita).pack(side=LEFT, padx=(0, 2))
-Button(frame_porb, text="Off", bg="#B91C1C", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_orbita(0)).pack(side=LEFT, padx=1)
-Button(frame_porb, text="On", bg="#15803D", fg="white", font=('Arial', 7, 'bold'), command=lambda: toggle_orbita(1)).pack(side=LEFT, padx=1)
 
 frame_ang = Frame(window, bg=COLOR_FONDO)
 frame_ang.grid(row=7, column=0, padx=10, pady=1, sticky=N + S + E + W)

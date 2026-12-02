@@ -7,3 +7,50 @@
 2026-11-30 19:00:56 | Alarma | Error: El puerto serie no está abierto (COM5)
 2026-11-30 19:01:12 | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:AUTO')
 2026-11-30 19:01:21 | Comando | Cierre de la aplicación por el usuario
+2026-12-02 17:47:43 | Comando | Inicio / Reseteo del sistema
+2026-12-02 17:48:10 | Comando | Parar recepción T/H (8:0)
+2026-12-02 17:48:13 | Comando | Parar recepción Radar (4:0)
+2026-12-02 17:48:15 | Comando | Reanudar recepción T/H (8:1)
+2026-12-02 17:48:16 | Comando | Reanudar recepción Radar (4:1)
+2026-12-02 17:48:17 | Comando | Parar recepción Radar (4:0)
+2026-12-02 17:48:18 | Comando | Parar recepción T/H (8:0)
+2026-12-02 17:48:19 | Comando | Reanudar recepción Radar (4:1)
+2026-12-02 17:48:20 | Comando | Reanudar recepción T/H (8:1)
+2026-12-02 17:48:21 | Comando | Parar recepción Radar (4:0)
+2026-12-02 17:48:22 | Comando | Parar recepción T/H (8:0)
+2026-12-02 17:48:23 | Comando | Reanudar recepción T/H (8:1)
+2026-12-02 17:48:23 | Comando | Reanudar recepción Radar (4:1)
+2026-12-02 17:48:27 | Comando | Órbita Pausada (6:0)
+2026-12-02 17:48:29 | Comando | Órbita Reanudada (6:1)
+2026-12-02 17:49:35 | Observación | Descarga de resumen T/H de Caja Negra recibida
+2026-12-02 17:50:01 | Comando | Reanudar todo: T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)
+2026-12-02 17:50:06 | Comando | Radar en modo seguimiento (2:TRACK)
+2026-12-02 17:50:55 | Comando | Radar en modo barrido (2:AUTO)
+2026-12-02 17:51:13 | Comando | Servo fijado a 93° (2:93)
+2026-12-02 17:51:20 | Comando | Parar recepción Radar (4:0)
+2026-12-02 17:51:40 | Comando | Reanudar recepción Radar (4:1)
+2026-12-02 17:51:46 | Comando | Cálculo de media cambiado a Satélite (10:1)
+2026-12-02 17:51:51 | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-02 17:51:53 | Comando | Simulación de error Checksum solicitada (Corromper)
+2026-12-02 17:51:53 | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-02 17:52:01 | Comando | Parar recepción T/H (8:0)
+2026-12-02 17:52:01 | Comando | Parar recepción Radar (4:0)
+2026-12-02 17:52:06 | Comando | Órbita Pausada (6:0)
+2026-12-02 17:52:24 | Comando | Inicio / Reseteo del sistema
+2026-12-02 17:52:30 | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-02 17:52:46 | Alarma | ALARMA: Fallo en sensor de Distancia
+2026-12-02 17:53:28 | Comando | Reanudar recepción Radar (4:1)
+2026-12-02 17:53:29 | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-02 17:53:31 | Comando | Reanudar todo: T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)
+2026-12-02 17:53:36 | Comando | Radar en modo barrido (2:AUTO)
+2026-12-02 17:53:38 | Comando | Servo fijado a 93° (2:93)
+2026-12-02 17:53:44 | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-02 17:53:47 | Alarma | ALARMA: Fallo en sensor Temperatura/Humedad
+2026-12-02 17:53:57 | Comando | Reanudar todo: T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)
+2026-12-02 17:54:04 | Alarma | ALARMA: Fallo en sensor Temperatura/Humedad
+2026-12-02 17:54:09 | Comando | Reanudar todo: T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)
+2026-12-02 17:54:22 | Comando | Parar recepción T/H (8:0)
+2026-12-02 17:54:22 | Comando | Parar recepción Radar (4:0)
+2026-12-02 17:54:23 | Comando | Órbita Pausada (6:0)
+2026-12-02 17:54:25 | Comando | Órbita Reanudada (6:1)
+2026-12-02 17:54:35 | Comando | Cierre de la aplicación por el usuario
