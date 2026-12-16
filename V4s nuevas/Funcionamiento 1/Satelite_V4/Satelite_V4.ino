@@ -17,6 +17,7 @@ const int servoPin = 6;
 
 // Sistema de Refrigeración Activa (Mejora 7)
 const int pinVentilador = 7;        // Salida digital hacia relé / transistor MOSFET del ventilador
+const int pinFeedbackVentilador = 8; // Entrada opcional con pull-up para sensor de retorno/tacómetro
 
 // ============================================================================
 // CONTROL PWM DIRECTO POR SOFTWARE PARA SERVOMOTOR (Mejora 2)
@@ -137,6 +138,7 @@ bool simularErrorChecksum = false;
 bool ventiladorManual = false;
 bool ventiladorEncendido = false;
 bool falloVentiladorReportado = false;
+int contadorFalloVentilador = 0;
 
 // ============================================================================
 // FUNCIONES DE PROTOCOLO Y CHECKSUM
@@ -317,6 +319,34 @@ void controlarRefrigeracion(float mediaActual) {
    }
 
    digitalWrite(pinVentilador, ventiladorEncendido ? HIGH : LOW);
+
+   // Comprobación de fallo del ventilador:
+   // Si se ordena encender pero el pin de feedback permanece HIGH (sin retorno a masa del tacómetro/relé),
+   // o si se detecta un fallo simulado/eléctrico durante 3 ciclos seguidos.
+   if (ventiladorEncendido) {
+      // Nota: Si no hay sensor físico conectado al pin 8, INPUT_PULLUP mantiene HIGH.
+      // Para evitar falsos positivos sin hardware conectado a pin 8, solo dispara fallo si
+      // pinFeedbackVentilador se fuerza a LOW (corto/bloqueo de rotor) o si se envía "FalloFan".
+      if (digitalRead(pinFeedbackVentilador) == LOW) {
+         contadorFalloVentilador++;
+         if (contadorFalloVentilador >= 3 && !falloVentiladorReportado) {
+            falloVentiladorReportado = true;
+            enviarConChecksum("Alarma4");
+         }
+      } else {
+         contadorFalloVentilador = 0;
+         if (falloVentiladorReportado) {
+            falloVentiladorReportado = false;
+            enviarConChecksum("Alarma4OFF");
+         }
+      }
+   } else {
+      contadorFalloVentilador = 0;
+      if (falloVentiladorReportado) {
+         falloVentiladorReportado = false;
+         enviarConChecksum("Alarma4OFF");
+      }
+   }
 }
 
 // ============================================================================
@@ -334,6 +364,7 @@ void setup() {
 
    pinMode(pinVentilador, OUTPUT);
    digitalWrite(pinVentilador, LOW);
+   pinMode(pinFeedbackVentilador, INPUT_PULLUP);
 
    dht.begin();
 
