@@ -11,7 +11,7 @@ from matplotlib.figure import Figure                                # Contenedor
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg 
 
 # Configuramos el puerto serie:
-device = 'COM5'
+device = 'COM6'
 try:
     mySerial = serial.Serial(device, 9600) # Abre el puerto a 9600 baudios
 except:

@@ -41,3 +41,6 @@
 2026-12-02 17:38:53 | Alarma | ALARMA: Fallo en sensor de Distancia
 2026-12-02 17:39:10 | Comando | Inicio / Reseteo del sistema
 2026-12-02 17:39:15 | Comando | Cierre de la aplicación por el usuario
+2026-12-06 18:16:28 | Comando | Inicio / Reseteo del sistema
+2026-12-06 18:16:30 | Comando | Cierre de la aplicación por el usuario
+2026-12-06 18:17:04 | Comando | Cierre de la aplicación por el usuario

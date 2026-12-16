@@ -1,0 +1,11 @@
+2026-12-06 18:17:47 | Comando | Cierre de la aplicación por el usuario
+2026-12-06 18:18:05 | Comando | Inicio / Reseteo del sistema
+2026-12-06 18:18:20 | Comando | Servo fijado a 97° (2:97)
+2026-12-06 18:18:24 | Comando | Inicio / Reseteo del sistema
+2026-12-06 18:18:24 | Comando | Parar recepción T/H (8:0)
+2026-12-06 18:18:24 | Comando | Parar recepción Radar (4:0)
+2026-12-06 18:18:25 | Comando | Órbita Pausada (6:0)
+2026-12-06 18:18:27 | Comando | Órbita Reanudada (6:1)
+2026-12-06 18:18:27 | Comando | Reanudar recepción Radar (4:1)
+2026-12-06 18:18:28 | Comando | Reanudar recepción T/H (8:1)
+2026-12-06 18:18:31 | Comando | Cierre de la aplicación por el usuario

@@ -54,3 +54,27 @@
 2026-12-02 17:54:23 | Comando | Órbita Pausada (6:0)
 2026-12-02 17:54:25 | Comando | Órbita Reanudada (6:1)
 2026-12-02 17:54:35 | Comando | Cierre de la aplicación por el usuario
+2026-12-06 18:13:04 | Comando | Inicio / Reseteo del sistema
+2026-12-06 18:13:05 | Alarma | ALARMA: Fallo en sensor de Distancia
+2026-12-06 18:13:09 | Comando | Reanudar recepción T/H (8:1)
+2026-12-06 18:13:10 | Comando | Órbita Reanudada (6:1)
+2026-12-06 18:13:11 | Comando | Reanudar recepción Radar (4:1)
+2026-12-06 18:13:16 | Comando | Inicio / Reseteo del sistema
+2026-12-06 18:13:17 | Alarma | ALARMA: Fallo en sensor de Distancia
+2026-12-06 18:13:55 | Comando | Inicio / Reseteo del sistema
+2026-12-06 18:14:11 | Comando | Parar recepción T/H (8:0)
+2026-12-06 18:14:27 | Alarma | ALARMA: Fallo en sensor de Distancia
+2026-12-06 18:14:31 | Comando | Reanudar recepción Radar (4:1)
+2026-12-06 18:14:36 | Comando | Radar en modo barrido (2:AUTO)
+2026-12-06 18:14:38 | Comando | Servo fijado a 90° (2:90)
+2026-12-06 18:14:40 | Comando | Radar en modo barrido (2:AUTO)
+2026-12-06 18:14:41 | Comando | Parar recepción Radar (4:0)
+2026-12-06 18:14:42 | Comando | Reanudar recepción Radar (4:1)
+2026-12-06 18:14:44 | Comando | Parar recepción Radar (4:0)
+2026-12-06 18:14:44 | Comando | Reanudar todo: T/H, Radar y Órbita (3:3, 8:1, 4:1, 6:1)
+2026-12-06 18:14:44 | Alarma | ALARMA: Fallo en sensor Temperatura/Humedad
+2026-12-06 18:14:56 | Comando | Inicio / Reseteo del sistema
+2026-12-06 18:15:17 | Comando | Servo fijado a 82° (2:82)
+2026-12-06 18:15:26 | Comando | Parar recepción T/H (8:0)
+2026-12-06 18:15:26 | Comando | Reanudar recepción T/H (8:1)
+2026-12-06 18:15:31 | Comando | Cierre de la aplicación por el usuario
