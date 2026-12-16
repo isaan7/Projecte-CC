@@ -1,0 +1,12 @@
+{
+    "User": {
+        "password": "123",
+        "dni": "789789A",
+        "is_admin": false
+    },
+    "izan": {
+        "password": "1",
+        "dni": "41753448F",
+        "is_admin": true
+    }
+}

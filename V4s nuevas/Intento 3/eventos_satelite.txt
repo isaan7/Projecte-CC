@@ -1,0 +1,14 @@
+2026-12-16 18:58:17 | izan | Sesión | Inicio de sesión del operador 'izan' (Administrador)
+2026-12-16 18:58:17 | izan | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 18:58:38 | izan | Observación | hola
+2026-12-16 18:58:39 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '10:1')
+2026-12-16 18:58:40 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '4:0')
+2026-12-16 18:58:41 | izan | Alarma | Error: El puerto serie no está abierto al pulsar Iniciar
+2026-12-16 18:58:42 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: 'Corromper')
+2026-12-16 19:01:50 | izan | Sesión | Cierre de sesión por 'izan' (satélite devuelto a estado inicial)
+2026-12-16 19:12:37 | izan | Sesión | Inicio de sesión del operador 'izan' (Administrador)
+2026-12-16 19:12:37 | izan | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 19:12:57 | izan | Sesión | Cierre total de la aplicación por 'izan'
+2026-12-16 19:21:54 | izan | Sesión | Inicio de sesión del operador 'izan' (Administrador)
+2026-12-16 19:21:54 | izan | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 19:22:09 | izan | Sesión | Cierre total de la aplicación por 'izan'

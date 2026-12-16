@@ -1,0 +1,36 @@
+[2026-12-16 17:37:03] --> (Administrador) Acceso concedido al panel de administración
+2026-12-16 17:38:44 | Izan | Sesión | Inicio de sesión del operador 'Izan'
+2026-12-16 17:38:44 | Izan | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 17:39:18 | Izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '4:0')
+2026-12-16 17:39:18 | Izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '4:1')
+2026-12-16 17:39:19 | Izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '8:0')
+2026-12-16 17:39:19 | Izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '8:1')
+2026-12-16 17:40:09 | Izan | Sesión | Cierre de sesión y aplicación por 'Izan'
+[2026-12-16 18:05:34] --> (Administrador) [Admin] Acceso concedido al panel de administración
+[2026-12-16 18:05:37] --> (Administrador) [Admin] Permisos de administrador otorgados a [Izan]
+[2026-12-16 18:05:41] --> (Administrador) [Admin] Permisos de administrador revocados a [Izan]
+[2026-12-16 18:05:47] --> (Administrador) [Admin] Permisos de administrador otorgados a [Izan]
+[2026-12-16 18:06:04] --> (Administrador) [Izan] Acceso concedido al panel de administración
+2026-12-16 18:06:20 | Izan | Sesión | Inicio de sesión del operador 'Izan' (Administrador)
+2026-12-16 18:06:20 | Izan | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 18:07:01 | Izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '11:1')
+2026-12-16 18:07:06 | Izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '11:1')
+2026-12-16 18:07:28 | Izan | Sesión | Cierre de sesión y aplicación por 'Izan'
+2026-12-16 18:07:53 | User | Sesión | Nuevo usuario registrado: 'User'
+2026-12-16 18:08:06 | User | Sesión | Inicio de sesión del operador 'User'
+2026-12-16 18:08:06 | User | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 18:08:30 | User | Sesión | Cierre de sesión y aplicación por 'User'
+[2026-12-16 18:09:30] --> (Administrador) [Izan] Acceso concedido al panel de administración
+[2026-12-16 18:10:15] --> (Administrador) [Admin] Acceso concedido al panel de administración
+[2026-12-16 18:10:28] --> (Administrador) [Admin] Usuario editado [Izan -> izan]
+2026-12-16 18:10:48 | izan | Sesión | Inicio de sesión del operador 'izan' (Administrador)
+2026-12-16 18:10:48 | izan | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 18:11:13 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:64')
+2026-12-16 18:11:14 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:81')
+2026-12-16 18:11:18 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:133')
+2026-12-16 18:11:23 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '11:1')
+2026-12-16 18:11:47 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:100')
+2026-12-16 18:11:48 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:98')
+2026-12-16 18:11:48 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:91')
+2026-12-16 18:11:48 | izan | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:91')
+2026-12-16 18:12:25 | izan | Sesión | Cierre de sesión y aplicación por 'izan'

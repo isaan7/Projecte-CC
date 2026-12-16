@@ -1,0 +1,9 @@
+2026-12-16 17:27:07 | Izan | Sesión | Nuevo usuario registrado: 'Izan'
+2026-12-16 17:27:25 | Izan | Sesión | Inicio de sesión del operador 'Izan'
+2026-12-16 17:27:25 | Sin identificar | Alarma | Error: El puerto serie no está abierto (COM6)
+2026-12-16 17:27:42 | Sin identificar | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:91')
+2026-12-16 17:27:45 | Sin identificar | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:45')
+2026-12-16 17:27:46 | Sin identificar | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:14')
+2026-12-16 17:27:46 | Sin identificar | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:58')
+2026-12-16 17:27:47 | Sin identificar | Alarma | Error: El puerto serie no está abierto (intento de envío: '2:67')
+2026-12-16 17:27:55 | Sin identificar | Sesión | Cierre de sesión y aplicación por 'Sin identificar'

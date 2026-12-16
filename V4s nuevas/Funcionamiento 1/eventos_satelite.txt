@@ -1,0 +1,34 @@
+2026-12-16 20:27:25 | izan | Sesión | Inicio de sesión del operador 'izan' (Administrador)
+2026-12-16 20:27:35 | izan | Comando | Inicio / Reseteo del sistema
+2026-12-16 20:27:35 | izan | Alarma | ALARMA: Fallo en sensor de Distancia
+2026-12-16 20:27:55 | izan | Comando | Reanudar recepción T/H (8:1)
+2026-12-16 20:28:13 | izan | Comando | Servo fijado a 86° (Clic Radar) (2:86)
+2026-12-16 20:28:14 | izan | Comando | Reanudar recepción Radar (4:1)
+2026-12-16 20:28:28 | izan | Comando | Ventilador encendido manualmente (11:1)
+2026-12-16 20:28:32 | izan | Comando | Ventilador apagado manualmente (11:0)
+2026-12-16 20:28:43 | izan | Comando | Ventilador encendido manualmente (11:1)
+2026-12-16 20:28:45 | izan | Comando | Ventilador apagado manualmente (11:0)
+2026-12-16 20:28:57 | izan | Sesión | Cierre de sesión por 'izan' (satélite devuelto a estado inicial)
+2026-12-16 20:29:43 | izan | Sesión | Inicio de sesión del operador 'izan' (Administrador)
+2026-12-16 20:29:46 | izan | Comando | Inicio / Reseteo del sistema
+2026-12-16 20:29:53 | izan | Comando | Ventilador encendido manualmente (11:1)
+2026-12-16 20:29:58 | izan | Comando | Ventilador apagado manualmente (11:0)
+2026-12-16 20:30:02 | izan | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-16 20:30:02 | izan | Comando | Radar en modo barrido (2:AUTO)
+2026-12-16 20:30:19 | izan | Comando | Parar recepción T/H (8:0)
+2026-12-16 20:30:19 | izan | Comando | Parar recepción Radar (4:0)
+2026-12-16 20:30:24 | izan | Comando | Servo fijado a 106° (Clic Radar Ampliado) (2:106)
+2026-12-16 20:30:28 | izan | Comando | Ventilador encendido manualmente (11:1)
+2026-12-16 20:30:31 | izan | Comando | Ventilador apagado manualmente (11:0)
+2026-12-16 20:30:32 | izan | Comando | Reanudar Todo (3:3, 8:1, 4:1, 6:1)
+2026-12-16 20:30:35 | izan | Comando | Distancia Pausada (4:0)
+2026-12-16 20:30:38 | izan | Comando | Órbita Pausada (6:0)
+2026-12-16 20:30:40 | izan | Comando | Distancia Reanudada (4:1)
+2026-12-16 20:30:42 | izan | Comando | Radar en modo barrido (2:AUTO)
+2026-12-16 20:30:57 | izan | Comando | Radar en modo Target Lock (2:TRACK)
+2026-12-16 20:31:12 | izan | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-16 20:31:36 | izan | Comando | Radar en modo Target Lock (2:TRACK)
+2026-12-16 20:31:38 | izan | Comando | Radar en modo barrido (2:AUTO)
+2026-12-16 20:31:43 | izan | Comando | Reanudar Todo (3:3, 8:1, 4:1, 6:1)
+2026-12-16 20:31:44 | izan | Alarma | Arduino Tierra descartó un mensaje corrupto del Satélite
+2026-12-16 20:32:05 | izan | Sesión | Cierre de sesión por 'izan' (satélite devuelto a estado inicial)
